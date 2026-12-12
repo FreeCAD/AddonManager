@@ -64,7 +64,7 @@ from typing import Dict, List, Optional, Set
 import addonmanager_freecad_interface as fci
 from addonmanager_preferences_migrations import migrate_proxy_settings_2025
 
-from PySideWrapper import QtCore, QtNetwork, QtWidgets
+from PySideWrapper import QtCore, QtGui, QtNetwork, QtWidgets
 
 translate = fci.translate
 
@@ -563,17 +563,48 @@ class NetworkManager(QtCore.QObject):
             else:
                 proxy_authentication.labelProxyRealm.hide()
                 proxy_authentication.labelRealmCaption.hide()
+
+            eye_icon = QtGui.QIcon.fromTheme(
+                "view-visible",
+                QtGui.QIcon(
+                    os.path.join(os.path.dirname(__file__), "Resources", "icons", "eye.svg")
+                ),
+            )
+
+            eye_off_icon = QtGui.QIcon.fromTheme(
+                "view-hidden",
+                QtGui.QIcon(
+                    os.path.join(os.path.dirname(__file__), "Resources", "icons", "eye_off.svg")
+                ),
+            )
+
+            toggle_password_action = proxy_authentication.lineEditPassword.addAction(
+                eye_icon,
+                QtWidgets.QLineEdit.ActionPosition.TrailingPosition,
+            )
+            toggle_password_action.setCheckable(True)
+            toggle_password_action.setToolTip(translate("AddonsInstaller", "Show password"))
+
+            def toggle_password_visibility(checked: bool):
+                if checked:
+                    proxy_authentication.lineEditPassword.setEchoMode(
+                        QtWidgets.QLineEdit.EchoMode.Normal
+                    )
+                    toggle_password_action.setIcon(eye_off_icon)
+                    toggle_password_action.setToolTip(translate("AddonsInstaller", "Hide password"))
+                else:
+                    proxy_authentication.lineEditPassword.setEchoMode(
+                        QtWidgets.QLineEdit.EchoMode.Password
+                    )
+                    toggle_password_action.setIcon(eye_icon)
+                    toggle_password_action.setToolTip(translate("AddonsInstaller", "Show password"))
+
+            toggle_password_action.toggled.connect(toggle_password_visibility)
+
             result = proxy_authentication.exec()
             if result == QtWidgets.QDialogButtonBox.Ok:
                 authenticator.setUser(proxy_authentication.lineEditUsername.text())
                 authenticator.setPassword(proxy_authentication.lineEditPassword.text())
-        else:
-            username = input("Proxy username: ")
-            import getpass
-
-            password = getpass.getpass()
-            authenticator.setUser(username)
-            authenticator.setPassword(password)
 
     def __authenticate_resource(
         self,
