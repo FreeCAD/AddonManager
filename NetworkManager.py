@@ -591,17 +591,13 @@ class NetworkManager(QtCore.QObject):
                         QtWidgets.QLineEdit.EchoMode.Normal
                     )
                     toggle_password_action.setIcon(eye_off_icon)
-                    toggle_password_action.setToolTip(
-                        translate("AddonsInstaller", "Hide password")
-                    )
+                    toggle_password_action.setToolTip(translate("AddonsInstaller", "Hide password"))
                 else:
                     proxy_authentication.lineEditPassword.setEchoMode(
                         QtWidgets.QLineEdit.EchoMode.Password
                     )
                     toggle_password_action.setIcon(eye_icon)
-                    toggle_password_action.setToolTip(
-                        translate("AddonsInstaller", "Show password")
-                    )
+                    toggle_password_action.setToolTip(translate("AddonsInstaller", "Show password"))
 
             toggle_password_action.toggled.connect(toggle_password_visibility)
 
