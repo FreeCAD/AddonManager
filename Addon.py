@@ -747,6 +747,8 @@ class MissingDependencies:
     * External addons -> external_addons
     * Required Python packages -> python_requires
     * Optional Python packages -> python_optional
+    The display names of the addons that use each external addon or Python package are in used_by,
+    keyed on the name of the dependency.
     """
 
     def __init__(self):
@@ -754,6 +756,7 @@ class MissingDependencies:
         self.wbs: List[str] = []
         self.python_requires: List[str] = []
         self.python_optional: List[str] = []
+        self.used_by: Dict[str, Set[str]] = {}
         self.python_min_version = Version(from_list=[3, 0, 0])
 
     def import_from_addon(self, repo: Addon, all_repos: List[Addon]):
@@ -773,6 +776,7 @@ class MissingDependencies:
         for dep in deps.required_external_addons:
             if dep.status() == Addon.Status.NOT_INSTALLED:
                 self.external_addons.append(dep)
+                self._add_users(dep.name, {repo.display_name})
 
         # Now check the loaded addons to see if we are missing an internal workbench:
         if fci.FreeCADGui:
@@ -809,11 +813,15 @@ class MissingDependencies:
         for py_dep in deps.python_requires:
             if py_dep not in self.python_requires and not self.package_is_installed(py_dep):
                 self.python_requires.append(py_dep)
+            if py_dep in self.python_requires:
+                self._add_users(py_dep, {repo.display_name})
 
         # Optional packages -- only add if it's not in the list already and is not installed
         for py_dep in deps.python_optional:
             if py_dep not in self.python_optional and not self.package_is_installed(py_dep):
                 self.python_optional.append(py_dep)
+            if py_dep in self.python_optional:
+                self._add_users(py_dep, {repo.display_name})
 
         self.wbs.sort()
         self.external_addons.sort()
@@ -825,6 +833,9 @@ class MissingDependencies:
         self.python_optional = [
             option for option in self.python_optional if option not in self.python_requires
         ]
+
+    def _add_users(self, dependency: str, addon_names: Set[str]):
+        self.used_by.setdefault(dependency, set()).update(addon_names)
 
     def join(self, other: "MissingDependencies"):
         """Join two sets of missing dependencies together"""
@@ -838,6 +849,8 @@ class MissingDependencies:
         self.python_optional.extend(
             [x for x in other.python_optional if x not in self.python_optional]
         )
+        for dependency, addon_names in other.used_by.items():
+            self._add_users(dependency, addon_names)
         self.python_min_version = max(self.python_min_version, other.python_min_version)
 
         # Clean up optional:
