@@ -114,7 +114,8 @@ class DependencyInstaller(QtCore.QObject):
             fci.Console.PrintLog(proc.stdout + "\n")
             if proc.returncode != 0:
                 return False
-        except subprocess.CalledProcessError:
+        except subprocess.CalledProcessError as e:
+            fci.Console.PrintError(utils.describe_subprocess_failure(e) + "\n")
             call = utils.create_pip_call([])
             self.no_pip.emit(" ".join(call))
             return False
@@ -145,13 +146,12 @@ class DependencyInstaller(QtCore.QObject):
                 )
                 fci.Console.PrintLog(proc.stdout + "\n")
             except subprocess.CalledProcessError as e:
-                fci.Console.PrintError(str(e) + "\n")
                 self.failure.emit(
                     translate(
                         "AddonsInstaller",
                         "Installation of Python package {} failed",
                     ).format(pymod),
-                    str(e),
+                    utils.describe_subprocess_failure(e),
                 )
                 return False
         return True
@@ -181,7 +181,7 @@ class DependencyInstaller(QtCore.QObject):
                 fci.Console.PrintError(
                     translate("AddonsInstaller", "Installation of optional package failed")
                     + ":\n"
-                    + str(e)
+                    + utils.describe_subprocess_failure(e)
                     + "\n"
                 )
 
