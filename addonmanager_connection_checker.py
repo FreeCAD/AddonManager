@@ -77,17 +77,23 @@ class ConnectionCheckerGUI(QtCore.QObject):
         self.connection_checker = None
 
     def _show_connection_check_message(self):
-        """Display a message informing the user that the check is in process"""
-        if not self.connection_checker.isFinished():
-            self.connection_check_message = QtWidgets.QMessageBox(
-                QtWidgets.QMessageBox.Information,
-                translate("AddonsInstaller", "Checking Connection"),
-                translate("AddonsInstaller", "Checking the connection to addons.freecad.org…"),
-                QtWidgets.QMessageBox.Cancel,
-            )
-            self.connection_check_message.setObjectName("AddonManager_ConnectionCheckMessageDialog")
-            self.connection_check_message.buttonClicked.connect(self.cancel_network_check)
-            self.connection_check_message.show()
+        """Display a message informing the user that the check is in process. The message is modal,
+        so it waits for any other modal dialog to close: the check itself may be waiting for the
+        user to log in to a proxy, and must not block them from doing so."""
+        if self.connection_checker.isFinished():
+            return
+        if QtWidgets.QApplication.activeModalWidget() is not None:
+            QtCore.QTimer.singleShot(500, self._show_connection_check_message)
+            return
+        self.connection_check_message = QtWidgets.QMessageBox(
+            QtWidgets.QMessageBox.Information,
+            translate("AddonsInstaller", "Checking Connection"),
+            translate("AddonsInstaller", "Checking the connection to addons.freecad.org…"),
+            QtWidgets.QMessageBox.Cancel,
+        )
+        self.connection_check_message.setObjectName("AddonManager_ConnectionCheckMessageDialog")
+        self.connection_check_message.buttonClicked.connect(self.cancel_network_check)
+        self.connection_check_message.show()
 
     def cancel_network_check(self, _):
         """Cancel the check"""
