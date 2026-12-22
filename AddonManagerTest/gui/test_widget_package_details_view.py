@@ -23,6 +23,7 @@
 code paths are executed so that the CI can find any errors in Python or Qt5/Qt6 compatibility.
 """
 
+from datetime import datetime, timezone
 import unittest
 from unittest.mock import patch
 
@@ -59,6 +60,15 @@ class TestPackageDetailsView(unittest.TestCase):
         self.pdv.set_location("test")
         self.assertFalse(self.pdv.location_label.isHidden())
         self.assertIn("test", self.pdv.location_label.text())
+
+    def test_last_updated_date_is_shown(self):
+        self.pdv.set_last_updated(datetime(2022, 3, 5))
+        self.assertFalse(self.pdv.last_updated_label.isHidden())
+        self.assertIn("2022", self.pdv.last_updated_label.text())
+
+    def test_unknown_last_updated_date_is_hidden(self):
+        self.pdv.set_last_updated(datetime.fromtimestamp(0, tz=timezone.utc))
+        self.assertTrue(self.pdv.last_updated_label.isHidden())
 
     def test_set_url_to_empty(self):
         """When URL is set empty, the URL display is hidden"""

@@ -82,6 +82,7 @@ class PackageDetailsController(QtCore.QObject):
         self.original_disabled_state = self.addon.is_disabled()
         if addon is not None:
             self.ui.button_bar.show()
+            self.ui.set_last_updated(addon.update_date)
             if addon.repo_type == Addon.Kind.MACRO:
                 self.set_up_macro_display()
             else:
