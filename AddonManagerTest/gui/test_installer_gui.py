@@ -493,6 +493,7 @@ class TestAddonDependencyInstallerGUI(unittest.TestCase):
         else:
             mock_dependencies.python_optional = []
 
+        mock_dependencies.used_by = {}
         mock_dependencies.python_min_version = Version(from_list=[3, 0])
 
         return mock_dependencies
@@ -830,6 +831,13 @@ class TestAddonDependencyInstallerGUI(unittest.TestCase):
         self.assertTrue(proceed_monitor.good())
         self.assertFalse(cancel_monitor.good())
 
+    @staticmethod
+    def _stop_worker_thread(gui: AddonDependencyInstallerGUI):
+        """Qt aborts the whole process if a QThread is destroyed while it is still running. The
+        thread is destroyed along with the gui that owns it, so the gui must outlive the test."""
+        gui.dependency_worker_thread.quit()
+        gui.dependency_worker_thread.wait()
+
     class MockDependencyInstaller(QtCore.QObject):
         no_python_exe = QtCore.Signal()
         no_pip = QtCore.Signal(str)
@@ -905,6 +913,7 @@ class TestAddonDependencyInstallerGUI(unittest.TestCase):
 
         # Act
         gui.run()
+        self.addCleanup(self._stop_worker_thread, gui)
         gui.dependency_installer.run()  # Called manually to avoid threading during the test
 
         while dialog_watcher.timer.isActive():
@@ -920,6 +929,18 @@ class TestAddonDependencyInstallerGUI(unittest.TestCase):
         self.assertFalse(cancel_monitor.good())
         self.assertTrue(gui.dependency_installer.moved_to_thread)
         self.assertEqual(["in_the_allowlist"], gui.dependency_installer.python_requires)
+
+    def test_dialog_shows_which_addons_use_a_package(self):
+        dependencies = self.create_mock_deps(python_requires=["some_package"])
+        dependencies.used_by = {"some_package": {"Second Addon", "First Addon"}}
+        gui = AddonDependencyInstallerGUI([], dependencies)
+        gui.dependency_dialog.exec = MagicMock()
+
+        gui._resolve_dependencies_then_continue()
+
+        item = gui.dependency_dialog.listWidgetPythonRequired.item(0)
+        self.assertEqual("Used by First Addon, Second Addon", item.toolTip())
+        self.assertFalse(item.icon().isNull())
 
     def test_update_dependency_progress_shows_message_in_label(self):
         """A progress message from the installer is displayed in the dialog's label."""

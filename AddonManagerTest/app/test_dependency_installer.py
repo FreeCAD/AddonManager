@@ -27,6 +27,7 @@ import subprocess  # nosec B404
 import tempfile
 from time import sleep
 import unittest
+from unittest.mock import patch
 
 from addonmanager_dependency_installer import DependencyInstaller
 
@@ -173,6 +174,14 @@ class TestDependencyInstaller(unittest.TestCase):
         self.assertEqual(sm.call_count, 1)
         self.assertIn("failure", self.signals_caught)
 
+    def test_install_required_failure_reports_pip_output(self):
+        self.subprocess_mock.succeed = False
+        details = []
+        self.test_object.failure.connect(lambda _, detail: details.append(detail))
+        self.test_object._install_required("vendor_path")
+        self.assertEqual(1, len(details))
+        self.assertIn("Unit test mock output", details[0])
+
     def test_install_required_emits_progress_and_disables_progress_bar(self):
         sm = SubprocessMock()
         sm.succeed = True
@@ -203,6 +212,18 @@ class TestDependencyInstaller(unittest.TestCase):
         self.test_object.python_optional = ["test1", "test2", "test3"]
         self.test_object._install_optional("vendor_path")
         self.assertEqual(sm.call_count, 3)
+
+    @patch("addonmanager_dependency_installer.fci.Console")
+    def test_install_optional_failure_reports_pip_output(self, mock_console):
+        self.subprocess_mock.succeed = False
+        self.test_object._install_optional("vendor_path")
+        self.assertIn("Unit test mock output", mock_console.PrintError.call_args[0][0])
+
+    @patch("addonmanager_dependency_installer.fci.Console")
+    def test_verify_pip_failure_reports_pip_output(self, mock_console):
+        self.subprocess_mock.succeed = False
+        self.assertFalse(self.test_object._verify_pip())
+        self.assertIn("Unit test mock output", mock_console.PrintError.call_args[0][0])
 
     def test_run_pip(self):
         pass

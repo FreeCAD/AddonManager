@@ -20,6 +20,7 @@
 ################################################################################
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum, auto
 import os
 from typing import Optional
@@ -72,6 +73,7 @@ class PackageDetailsView(QtWidgets.QWidget):
         self.readme_browser = None
         self.message_label = None
         self.location_label = None
+        self.last_updated_label = None
         self.url_label = None
         self.installed = False
         self.disabled = False
@@ -89,12 +91,14 @@ class PackageDetailsView(QtWidgets.QWidget):
         self.readme_browser = WidgetReadmeBrowser(self)
         self.message_label = QtWidgets.QLabel(self)
         self.location_label = QtWidgets.QLabel(self)
+        self.last_updated_label = QtWidgets.QLabel(self)
         self.url_label = QtWidgets.QLabel(self)
         self.url_label.setOpenExternalLinks(True)
         self.location_label.setOpenExternalLinks(True)
         self.vertical_layout.addWidget(self.button_bar)
         self.vertical_layout.addWidget(self.message_label)
         self.vertical_layout.addWidget(self.location_label)
+        self.vertical_layout.addWidget(self.last_updated_label)
         self.vertical_layout.addWidget(self.url_label)
         self.vertical_layout.addWidget(self.readme_browser)
         self.button_bar.hide()  # Start with no bar
@@ -110,6 +114,19 @@ class PackageDetailsView(QtWidgets.QWidget):
             self.location_label.show()
         else:
             self.location_label.hide()
+
+    def set_last_updated(self, date: Optional[datetime]):
+        """Show when the addon itself was last changed. The epoch stands for an unknown date."""
+        if date and date.timestamp() > 0:
+            date_string = QtCore.QLocale().toString(
+                QtCore.QDate(date.year, date.month, date.day), QtCore.QLocale.LongFormat
+            )
+            self.last_updated_label.setText(
+                translate("AddonsInstaller", "Last updated") + ": " + date_string
+            )
+            self.last_updated_label.show()
+        else:
+            self.last_updated_label.hide()
 
     def set_url(self, url: Optional[str]):
         if url is not None:

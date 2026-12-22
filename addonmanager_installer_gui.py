@@ -778,7 +778,8 @@ class AddonDependencyInstallerGUI(QtCore.QObject):
             message = f"<p>{core_message}</p><ul>"
             if len(bad_packages) < 15:
                 for dep in bad_packages:
-                    message += f"<li>{dep}</li>"
+                    used_by = self._used_by_text(dep)
+                    message += f"<li>{dep}<br/>{used_by}</li>" if used_by else f"<li>{dep}</li>"
             else:
                 message += "<li>(" + translate("AddonsInstaller", "Too many to list") + ")</li>"
             message += "</ul>"
@@ -903,15 +904,43 @@ class AddonDependencyInstallerGUI(QtCore.QObject):
         )
         return r == QtWidgets.QMessageBox.Cancel
 
+    def _used_by_text(self, dependency: str) -> str:
+        """The names of the addons that use a dependency, or an empty string if there is only one
+        addon that it could be."""
+        addon_names = self.deps.used_by.get(dependency)
+        if len(self.addons) == 1 or not addon_names:
+            return ""
+        return translate("AddonsInstaller", "Used by {}").format(
+            ", ".join(sorted(addon_names, key=str.casefold))
+        )
+
+    def _create_dependency_item(self, dependency: str, label: str) -> QtWidgets.QListWidgetItem:
+        """Create a list item with an icon that shows which addons use the dependency when the
+        mouse is over it."""
+        item = QtWidgets.QListWidgetItem(label)
+        used_by = self._used_by_text(dependency)
+        if used_by:
+            item.setIcon(
+                self.dependency_dialog.style().standardIcon(
+                    QtWidgets.QStyle.SP_MessageBoxInformation
+                )
+            )
+            item.setToolTip(used_by)
+        return item
+
     def _resolve_dependencies_then_continue(self) -> None:
         """Ask the user how they want to handle dependencies, do that, then install."""
 
         for addon in self.deps.external_addons:
-            self.dependency_dialog.listWidgetAddons.addItem(addon.display_name)
+            self.dependency_dialog.listWidgetAddons.addItem(
+                self._create_dependency_item(addon.name, addon.display_name)
+            )
         for mod in self.deps.python_requires:
-            self.dependency_dialog.listWidgetPythonRequired.addItem(mod)
+            self.dependency_dialog.listWidgetPythonRequired.addItem(
+                self._create_dependency_item(mod, mod)
+            )
         for mod in self.deps.python_optional:
-            item = QtWidgets.QListWidgetItem(mod)
+            item = self._create_dependency_item(mod, mod)
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
             item.setCheckState(QtCore.Qt.Unchecked)
             self.dependency_dialog.listWidgetPythonOptional.addItem(item)

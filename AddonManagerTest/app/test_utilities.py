@@ -40,6 +40,7 @@ from addonmanager_utilities import (
     IDENTIFIED_HOSTS_PREFERENCE,
     construct_git_url,
     create_pip_call,
+    describe_subprocess_failure,
     forget_git_host,
     forget_git_hosts,
     get_assigned_string_literal,
@@ -387,6 +388,23 @@ class TestUtilities(unittest.TestCase):
         mock_popen.return_value = _FakeProcess(["error occurred\n"], 1)
         with self.assertRaises(subprocess.CalledProcessError):
             run_monitored_subprocess(["pip", "install", "x"])
+
+    @patch("subprocess.Popen")
+    def test_describe_subprocess_failure_includes_monitored_output(self, mock_popen):
+        mock_popen.return_value = _FakeProcess(["Collecting x\n", "ERROR: no network\n"], 1)
+        with self.assertRaises(subprocess.CalledProcessError) as context:
+            run_monitored_subprocess(["pip", "install", "x"])
+        description = describe_subprocess_failure(context.exception)
+        self.assertIn("exit status 1", description)
+        self.assertIn("Collecting x\nERROR: no network", description)
+
+    def test_describe_subprocess_failure_includes_stderr(self):
+        error = subprocess.CalledProcessError(-1, ["pip"], "", "No such file")
+        self.assertEqual(f"{error}\nNo such file", describe_subprocess_failure(error))
+
+    def test_describe_subprocess_failure_without_output(self):
+        error = subprocess.CalledProcessError(1, ["pip"])
+        self.assertEqual(str(error), describe_subprocess_failure(error))
 
     # subprocess.run is patched as well as Popen: killing the process tree shells out to a system
     # command, which a unit test must not really run against whatever holds that process ID
