@@ -594,9 +594,10 @@ class CacheWriter:
         """If a directory called "name" exists, and it contains a subdirectory called .git,
         then the local copy is fetched and hard reset onto the requested ref; otherwise we use
         'git clone' to make a shallow copy of the repo. Transient failures are retried before
-        giving up. If updating an existing copy fails every attempt, it is left untouched (not
-        deleted), so this cycle's cache generation still finds whatever good data it already
-        had from a previous run."""
+        giving up. If updating an existing copy fails every attempt, that copy is deleted and
+        re-cloned as a last resort, so a clone that can no longer be updated (corrupt .git,
+        refs that no longer resolve, a repo that was re-created upstream) still gets rebuilt.
+        Only if that re-clone also fails is the addon reported as failed for this run."""
 
         if not os.path.exists(os.path.join(os.getcwd(), name, ".git")):
             try:
@@ -628,8 +629,32 @@ class CacheWriter:
             os.chdir(old_dir)
 
         if last_error is not None:
-            self.clone_errors[name] = str(last_error)
-            raise last_error
+            # Last resort: the existing copy is beyond a plain fetch-and-reset, so rebuild it from
+            # scratch. clone_with_retries removes the directory before each attempt, so a partial
+            # or corrupt copy can't block the clone.
+            self._reclone_after_failed_update(name, url, branch, last_error)
+
+    def _reclone_after_failed_update(
+        self, name: str, url: str, branch: str, update_error: RuntimeError
+    ) -> None:
+        """Delete the local copy of name and clone it again, after every attempt to update it in
+        place failed. Raises RuntimeError (and records it for this addon) if the re-clone fails
+        too; on success the stale copy is simply gone, replaced by a good one."""
+
+        print(
+            f"WARNING: Could not update {name} after {MAX_ATTEMPTS} attempts, deleting it and "
+            f"re-cloning. Last update error: {update_error}",
+            flush=True,
+        )
+        try:
+            self.clone_with_retries(url, branch, name)
+        except RuntimeError as e:
+            error_message = (
+                f"Update of {name} failed after {MAX_ATTEMPTS} attempts ({update_error}), "
+                f"and re-cloning it failed too: {e}"
+            )
+            self.clone_errors[name] = error_message
+            raise RuntimeError(error_message) from e
 
     def sparse_clone(self, name: str, url: str, branch: str, files: List[str]) -> None:
         """Perform a sparse clone of a git repo, including only the specified files. Overwrite any

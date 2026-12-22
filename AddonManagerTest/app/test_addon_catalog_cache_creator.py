@@ -638,28 +638,43 @@ class TestCacheWriterGitUpdate(TestCase):
     @patch("AddonCatalogCacheCreator.time.sleep")
     @patch("AddonCatalogCacheCreator.subprocess.run")
     @patch("AddonCatalogCacheCreator.CacheWriter.fetch_and_reset")
-    def test_clone_or_update_leaves_original_directory_untouched_after_exhausting_update_retries(
+    def test_clone_or_update_reclones_after_exhausting_update_retries(
         self, mock_fetch_and_reset, mock_run, mock_sleep
     ):
-        """If every update attempt fails, the existing good copy is left exactly as-is."""
+        """If every in-place update attempt fails, the local copy is deleted and cloned again as a
+        last resort: an un-updatable clone must not keep an addon stale forever."""
         mock_fetch_and_reset.side_effect = RuntimeError("persistent failure")
+        mock_run.return_value.returncode = 0
         clone_path = os.path.join(os.getcwd(), "TestMod")
         self.fake_fs().create_file(
             os.path.join(clone_path, ".git", "HEAD"), contents="ref: refs/heads/main\n"
         )
-        self.fake_fs().create_file(
-            os.path.join(clone_path, "package.xml"),
-            contents="<package>marker</package>",
+        writer = accc.CacheWriter()
+        writer.clone_or_update("TestMod", "https://some.url", "main")
+        self.assertEqual(accc.MAX_ATTEMPTS, mock_fetch_and_reset.call_count)
+        self.assertIn(
+            ["git", "clone", "--depth", "1", "--branch", "main", "https://some.url", "TestMod"],
+            self.issued_commands(mock_run),
         )
+        self.assertEqual({}, writer.clone_errors)
+
+    @patch("AddonCatalogCacheCreator.time.sleep")
+    @patch("AddonCatalogCacheCreator.subprocess.run")
+    @patch("AddonCatalogCacheCreator.CacheWriter.fetch_and_reset")
+    def test_clone_or_update_raises_when_update_and_reclone_both_fail(
+        self, mock_fetch_and_reset, mock_run, mock_sleep
+    ):
+        """Only when the last-resort re-clone fails too is the addon reported as failed."""
+        mock_fetch_and_reset.side_effect = RuntimeError("persistent failure")
+        mock_run.return_value.returncode = 1
+        self.fake_fs().create_dir(os.path.join(os.getcwd(), "TestMod", ".git"))
         writer = accc.CacheWriter()
         with self.assertRaises(RuntimeError):
             writer.clone_or_update("TestMod", "https://some.url", "main")
         self.assertEqual(accc.MAX_ATTEMPTS, mock_fetch_and_reset.call_count)
-        self.assertEqual(0, mock_run.call_count)
-        self.assertTrue(os.path.isdir(clone_path))
-        with open(os.path.join(clone_path, "package.xml"), encoding="utf-8") as f:
-            self.assertEqual("<package>marker</package>", f.read())
+        self.assertEqual(accc.MAX_ATTEMPTS, mock_run.call_count)
         self.assertIn("TestMod", writer.clone_errors)
+        self.assertIn("re-cloning it failed too", writer.clone_errors["TestMod"])
 
     @patch("AddonCatalogCacheCreator.subprocess.run")
     def test_sparse_clone_update_uses_fetch_and_reset(self, mock_run):
