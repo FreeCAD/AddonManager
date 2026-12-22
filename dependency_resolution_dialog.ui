@@ -44,7 +44,14 @@ Choose "Ignore" to continue without installing dependencies.</string>
        </property>
        <layout class="QVBoxLayout" name="verticalLayout">
         <item>
-         <widget class="QListWidget" name="listWidgetAddons"/>
+         <widget class="QListWidget" name="listWidgetAddons">
+          <property name="iconSize">
+           <size>
+            <width>12</width>
+            <height>12</height>
+           </size>
+          </property>
+         </widget>
         </item>
        </layout>
       </widget>
@@ -56,7 +63,14 @@ Choose "Ignore" to continue without installing dependencies.</string>
        </property>
        <layout class="QVBoxLayout" name="verticalLayout_2">
         <item>
-         <widget class="QListWidget" name="listWidgetPythonRequired"/>
+         <widget class="QListWidget" name="listWidgetPythonRequired">
+          <property name="iconSize">
+           <size>
+            <width>12</width>
+            <height>12</height>
+           </size>
+          </property>
+         </widget>
         </item>
        </layout>
       </widget>
@@ -68,7 +82,14 @@ Choose "Ignore" to continue without installing dependencies.</string>
        </property>
        <layout class="QVBoxLayout" name="verticalLayout_4">
         <item>
-         <widget class="QListWidget" name="listWidgetPythonOptional"/>
+         <widget class="QListWidget" name="listWidgetPythonOptional">
+          <property name="iconSize">
+           <size>
+            <width>12</width>
+            <height>12</height>
+           </size>
+          </property>
+         </widget>
         </item>
        </layout>
       </widget>
