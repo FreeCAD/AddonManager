@@ -37,6 +37,7 @@ from addonmanager_metadata import Version
 from addonmanager_utilities import (
     ProcessInterrupted,
     create_pip_call,
+    describe_subprocess_failure,
     run_monitored_subprocess,
     get_pip_target_directory,
     pep503_normalize,
@@ -81,7 +82,9 @@ def call_pip(args: List[str], line_callback: Optional[Callable[[str], None]] = N
     except ProcessInterrupted as exception:
         raise PipInterrupted("The pip call was cancelled") from exception
     except subprocess.CalledProcessError as exception:
-        raise PipFailed(f"pip call failed:\n{exception}") from exception
+        raise PipFailed(
+            f"pip call failed:\n{describe_subprocess_failure(exception)}"
+        ) from exception
 
     return proc.stdout.split("\n")
 

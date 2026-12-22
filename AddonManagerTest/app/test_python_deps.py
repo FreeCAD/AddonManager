@@ -63,8 +63,9 @@ class TestPythonDepsStandaloneFunctions(unittest.TestCase):
         mock_run_subprocess.side_effect = subprocess.CalledProcessError(
             -1, "dummy_command", "Fake contents of stdout", "Fake contents of stderr"
         )
-        with self.assertRaises(PipFailed):
+        with self.assertRaises(PipFailed) as context:
             call_pip(["arg1", "arg2", "arg3"])
+        self.assertIn("Fake contents of stdout", str(context.exception))
 
     @patch("addonmanager_python_deps.run_monitored_subprocess")
     def test_call_pip_interrupted(self, mock_run_subprocess: MagicMock):
