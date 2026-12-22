@@ -24,7 +24,7 @@
 import unittest
 from unittest.mock import patch
 
-from PySideWrapper import QtCore
+from PySideWrapper import QtCore, QtWidgets
 
 from addonmanager_connection_checker import ConnectionCheckerGUI
 
@@ -119,6 +119,29 @@ class TestConnectionCheckerGUI(unittest.TestCase):
         self.checker_gui.start()
 
         self.assertNotIn(first_checker, self.checker_gui.retired_checkers)
+
+    def test_message_is_shown_while_checking(self):
+        self.checker_gui.start()
+
+        self.checker_gui._show_connection_check_message()
+        self.addCleanup(self.checker_gui.connection_check_message.close)
+
+        self.assertTrue(self.checker_gui.connection_check_message.isVisible())
+
+    def test_message_waits_for_an_open_modal_dialog(self):
+        login_dialog = QtWidgets.QDialog()
+        login_dialog.setModal(True)
+        login_dialog.show()
+        self.addCleanup(login_dialog.close)
+        self.checker_gui.start()
+
+        with patch("addonmanager_connection_checker.QtCore.QTimer.singleShot") as mock_single_shot:
+            self.checker_gui._show_connection_check_message()
+
+        self.assertIsNone(self.checker_gui.connection_check_message)
+        mock_single_shot.assert_called_once_with(
+            500, self.checker_gui._show_connection_check_message
+        )
 
 
 if __name__ == "__main__":
