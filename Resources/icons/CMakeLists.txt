@@ -9,6 +9,8 @@ SET(AddonManagerResourceFilesIcons
     document-package.svg
     document-python.svg
     expanded_view.svg
+    eye.svg
+    eye_off.svg
     gear.svg
     list-add.svg
     list-remove.svg
