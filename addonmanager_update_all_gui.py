@@ -24,7 +24,7 @@
 import threading
 from enum import IntEnum, auto
 import os
-from typing import List, Set
+from typing import Dict, List, Set
 
 import NetworkManager
 from PySideWrapper import QtCore, QtWidgets
@@ -275,6 +275,7 @@ class UpdateAllGUI(QtCore.QObject):
                 required_addons,
                 required_python_modules,
                 optional_python_modules,
+                missing_deps.used_by,
             )
         else:
             fci.Console.PrintMessage("No unsatisfied dependencies found, continuing with update\n")
@@ -287,12 +288,14 @@ class UpdateAllGUI(QtCore.QObject):
         required_addons: Set[Addon],
         required_python_modules: Set[str],
         optional_python_modules: Set[str],
+        used_by: Dict[str, Set[str]],
     ):
         missing_dependencies = MissingDependencies()
         missing_dependencies.wbs = list(required_wbs)
         missing_dependencies.external_addons = list(required_addons)
         missing_dependencies.python_requires = list(required_python_modules)
         missing_dependencies.python_optional = list(optional_python_modules)
+        missing_dependencies.used_by = used_by
         self.dependency_installer = AddonDependencyInstallerGUI(addons, missing_dependencies)
         self.dependency_installer.cancel.connect(self.cancel)
         self.dependency_installer.proceed.connect(self.check_for_git_migration)
