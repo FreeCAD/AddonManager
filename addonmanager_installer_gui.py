@@ -28,17 +28,15 @@ import sys
 from typing import List
 
 import addonmanager_freecad_interface as fci
-from Widgets.addonmanager_utility_dialogs import MessageDialog
-from addonmanager_toolbar_adapter import ToolbarAdapter
-
-from PySideWrapper import QtCore, QtWidgets
-
-from addonmanager_installer import AddonInstaller, InstallationMethod, MacroInstaller
-from addonmanager_dependency_installer import DependencyInstaller
-from addonmanager_metadata import Version
-from addonmanager_python_constraints import PythonConstraints
 import addonmanager_utilities as utils
 from Addon import Addon, MissingDependencies
+from addonmanager_dependency_installer import DependencyInstaller
+from addonmanager_installer import AddonInstaller, InstallationMethod, MacroInstaller
+from addonmanager_metadata import Version
+from addonmanager_python_constraints import PythonConstraints
+from addonmanager_toolbar_adapter import ToolbarAdapter
+from PySideWrapper import QtCore, QtWidgets
+from Widgets.addonmanager_utility_dialogs import MessageDialog
 
 translate = fci.translate
 

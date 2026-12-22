@@ -26,7 +26,7 @@ import os
 import unittest
 
 from addonmanager_macro_parser import MacroParser
-from AddonManagerTest.app.mocks import MockConsole, CallCatcher, MockThread
+from AddonManagerTest.app.mocks import CallCatcher, MockConsole, MockThread
 
 # pylint: disable=protected-access, too-many-public-methods
 

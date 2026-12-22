@@ -5,10 +5,8 @@ import sys
 import unittest
 from unittest.mock import MagicMock
 
-from PySideWrapper import QtCore, QtWidgets
-
-
 from addonmanager_python_deps_gui import PythonPackageManagerGui
+from PySideWrapper import QtCore, QtWidgets
 
 
 class TestPythonPackageManagerGui(unittest.TestCase):

@@ -21,19 +21,18 @@
 
 """Class to manage the display of an Update All dialog."""
 
+import os
 import threading
 from enum import IntEnum, auto
-import os
 from typing import Dict, List, Set
-
-import NetworkManager
-from PySideWrapper import QtCore, QtWidgets
 
 import addonmanager_freecad_interface as fci
 import addonmanager_utilities as utils
+import NetworkManager
 from Addon import Addon, MissingDependencies
-from addonmanager_installer_gui import AddonDependencyInstallerGUI
 from addonmanager_installer import AddonInstaller, MacroInstaller
+from addonmanager_installer_gui import AddonDependencyInstallerGUI
+from PySideWrapper import QtCore, QtWidgets
 
 translate = fci.translate
 

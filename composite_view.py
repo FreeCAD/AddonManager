@@ -23,16 +23,13 @@
 
 import base64
 
-from addonmanager_freecad_interface import Preferences
-
 from Addon import Addon
-from Widgets.addonmanager_widget_package_details_view import PackageDetailsView
-from Widgets.addonmanager_widget_view_selector import AddonManagerDisplayStyle
+from addonmanager_freecad_interface import Preferences
 from addonmanager_package_details_controller import PackageDetailsController
 from package_list import PackageList
-
-
 from PySideWrapper import QtCore, QtWidgets
+from Widgets.addonmanager_widget_package_details_view import PackageDetailsView
+from Widgets.addonmanager_widget_view_selector import AddonManagerDisplayStyle
 
 
 class CompositeView(QtWidgets.QWidget):

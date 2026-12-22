@@ -24,9 +24,8 @@
 import unittest
 from unittest.mock import patch
 
-from PySideWrapper import QtCore, QtWidgets
-
 from addonmanager_connection_checker import ConnectionCheckerGUI
+from PySideWrapper import QtCore, QtWidgets
 
 
 class FakeConnectionChecker(QtCore.QObject):

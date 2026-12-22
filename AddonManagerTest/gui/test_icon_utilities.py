@@ -5,12 +5,11 @@ import gzip
 import io
 import struct
 import unittest
+import zlib
 from types import SimpleNamespace
 from unittest.mock import patch
-import zlib
 
 import addonmanager_icon_utilities as iu
-
 from PySideWrapper import QtCore, QtGui
 
 

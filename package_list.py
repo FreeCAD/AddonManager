@@ -24,19 +24,16 @@
 import threading
 
 import addonmanager_freecad_interface as fci
-from PySideWrapper import QtCore, QtGui, QtWidgets
-
+import addonmanager_utilities as utils
 from Addon import Addon
-
+from addonmanager_licenses import get_license_manager
 from compact_view import Ui_CompactView
 from expanded_view import Ui_ExpandedView
-
-import addonmanager_utilities as utils
-from Widgets.addonmanager_widget_view_control_bar import WidgetViewControlBar, SortOptions
-from Widgets.addonmanager_widget_view_selector import AddonManagerDisplayStyle
-from Widgets.addonmanager_widget_filter_selector import StatusFilter, Filter
+from PySideWrapper import QtCore, QtGui, QtWidgets
+from Widgets.addonmanager_widget_filter_selector import Filter, StatusFilter
 from Widgets.addonmanager_widget_progress_bar import Progress, WidgetProgressBar
-from addonmanager_licenses import get_license_manager
+from Widgets.addonmanager_widget_view_control_bar import SortOptions, WidgetViewControlBar
+from Widgets.addonmanager_widget_view_selector import AddonManagerDisplayStyle
 
 translate = fci.translate
 

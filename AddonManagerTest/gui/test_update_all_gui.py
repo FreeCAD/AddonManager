@@ -22,12 +22,11 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from PySideWrapper import QtCore, QtWidgets
-
+import addonmanager_freecad_interface as fci
 from Addon import Addon
 from addonmanager_update_all_gui import UpdateAllGUI
-from AddonManagerTest.gui.gui_mocks import DialogWatcher, DialogInteractor
-import addonmanager_freecad_interface as fci
+from AddonManagerTest.gui.gui_mocks import DialogInteractor, DialogWatcher
+from PySideWrapper import QtCore, QtWidgets
 
 
 class TestUpdateAllGUI(TestCase):

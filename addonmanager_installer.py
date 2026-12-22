@@ -24,26 +24,24 @@ code to call and to rely upon existing. See classes AddonInstaller and MacroInst
 """
 
 import json
-from datetime import datetime, timezone
-from enum import IntEnum, auto
 import os
 import shutil
-from typing import List, Optional
 import tempfile
-from urllib.parse import urlparse
 import zipfile
+from datetime import datetime, timezone
+from enum import IntEnum, auto
+from typing import List, Optional
+from urllib.parse import urlparse
 
 import addonmanager_freecad_interface as fci
-
-from PySideWrapper import QtCore
-
-from Addon import Addon
 import addonmanager_utilities as utils
-from addonmanager_python_constraints import get_constraints
+from Addon import Addon
+from addonmanager_git import GitCancelled, GitFailed, initialize_git
+from addonmanager_icon_utilities import get_icon_for_addon
 from addonmanager_installation_manifest import InstallationManifest
 from addonmanager_metadata import get_branch_from_metadata
-from addonmanager_git import initialize_git, GitFailed, GitCancelled
-from addonmanager_icon_utilities import get_icon_for_addon
+from addonmanager_python_constraints import get_constraints
+from PySideWrapper import QtCore
 
 if fci.FreeCADGui:
     import NetworkManager  # Requires an event loop

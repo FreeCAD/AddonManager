@@ -19,18 +19,16 @@
 #                                                                              #
 ################################################################################
 
-from datetime import datetime
 import json
-import unittest
-from unittest.mock import MagicMock, patch, mock_open
 import os
 
 # Audited: subprocess is used only for its types; its execution entry points are mocked
 # (added nosec B404)
 import subprocess  # nosec B404
 import sys
-
-from AddonManagerTest.app.mocks import MockAddon as Addon
+import unittest
+from datetime import datetime
+from unittest.mock import MagicMock, mock_open, patch
 
 from addonmanager_freecad_interface import Preferences
 from addonmanager_utilities import (
@@ -38,6 +36,7 @@ from addonmanager_utilities import (
     GITHUB,
     GITLAB,
     IDENTIFIED_HOSTS_PREFERENCE,
+    ProcessInterrupted,
     construct_git_url,
     create_pip_call,
     describe_subprocess_failure,
@@ -60,8 +59,8 @@ from addonmanager_utilities import (
     run_interruptable_subprocess,
     run_monitored_subprocess,
     should_use_git,
-    ProcessInterrupted,
 )
+from AddonManagerTest.app.mocks import MockAddon as Addon
 
 
 class _FakeStream:

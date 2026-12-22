@@ -23,12 +23,11 @@
 code paths are executed so that the CI can find any errors in Python or Qt5/Qt6 compatibility.
 """
 
-from datetime import datetime, timezone
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from PySideWrapper import QtWidgets
-
 from Widgets.addonmanager_widget_package_details_view import (
     PackageDetailsView,
     UpdateInformation,

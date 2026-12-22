@@ -24,22 +24,21 @@ sources and compatible versions. Added in FreeCAD 1.1 to replace .gitmodules."""
 
 import base64
 import datetime
+import json
 import os
+from dataclasses import dataclass
+from hashlib import sha256
+from typing import Any, Dict, List, Optional
 
 # Audited: only the exception class is imported, for catching errors raised by defusedxml,
 # which re-exports this same class. All parsing is done by defusedxml. (added nosec B405)
 from xml.etree.ElementTree import ParseError as XmlParseError  # nosec B405
 
 from defusedxml import DefusedXmlException
-from dataclasses import dataclass
-import json
-from hashlib import sha256
-from typing import Any, Dict, List, Optional
-
-from addonmanager_metadata import Version, MetadataReader
-from Addon import Addon
 
 import addonmanager_freecad_interface as fci
+from Addon import Addon
+from addonmanager_metadata import MetadataReader, Version
 
 INVALID_TIME = datetime.datetime.fromtimestamp(0, tz=datetime.timezone.utc).astimezone()
 

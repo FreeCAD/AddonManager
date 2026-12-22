@@ -24,10 +24,9 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from PySideWrapper import QtNetwork, QtWidgets
-
 from AddonManagerTest.gui.gui_mocks import DialogInteractor
 from NetworkManager import NetworkManager
+from PySideWrapper import QtNetwork, QtWidgets
 
 
 class TestProxyAuthentication(unittest.TestCase):

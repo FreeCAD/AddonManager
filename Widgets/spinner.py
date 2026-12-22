@@ -21,7 +21,7 @@
 
 import os
 
-from PySideWrapper import QtCore, QtGui, QtWidgets, QtSvg
+from PySideWrapper import QtCore, QtGui, QtSvg, QtWidgets
 
 
 class Spinner(QtWidgets.QWidget):

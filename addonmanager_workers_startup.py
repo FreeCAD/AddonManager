@@ -27,6 +27,7 @@ import hashlib
 import io
 import json
 import os
+import zipfile
 from types import SimpleNamespace
 from typing import List, Optional, Tuple
 
@@ -35,25 +36,23 @@ from typing import List, Optional, Tuple
 from xml.etree.ElementTree import ParseError as XmlParseError  # nosec B405
 
 from defusedxml import DefusedXmlException
-import zipfile
 
-from PySideWrapper import QtCore
-from addonmanager_installation_manifest import InstallationManifest
-
-from addonmanager_macro import Macro
+import addonmanager_freecad_interface as fci
+import addonmanager_utilities as utils
+import NetworkManager
 from Addon import Addon, MissingDependencies
 from AddonCatalog import AddonCatalog, AddonCatalogEntry, CatalogEntryMetadata
-from AddonStats import AddonStats
-import NetworkManager
-from addonmanager_git import initialize_git, GitFailed
+from addonmanager_git import GitFailed, initialize_git
+from addonmanager_installation_manifest import InstallationManifest
+from addonmanager_macro import Macro
 from addonmanager_metadata import (
     MetadataReader,
     get_branch_from_metadata,
     get_icon_from_metadata,
 )
 from addonmanager_python_constraints import get_constraints
-import addonmanager_utilities as utils
-import addonmanager_freecad_interface as fci
+from AddonStats import AddonStats
+from PySideWrapper import QtCore
 
 translate = fci.translate
 

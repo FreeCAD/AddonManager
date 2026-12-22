@@ -23,7 +23,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Addon import Addon, INTERNAL_WORKBENCHES, MissingDependencies
+from Addon import INTERNAL_WORKBENCHES, Addon, MissingDependencies
 from addonmanager_macro import Macro
 
 

@@ -20,10 +20,10 @@
 ################################################################################
 
 import unittest
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
-from MacroCacheCreator import MacroCatalog, CacheWriter
 import addonmanager_freecad_interface as fci
+from MacroCacheCreator import CacheWriter, MacroCatalog
 
 
 class TestMacroCatalog(unittest.TestCase):

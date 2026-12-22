@@ -24,7 +24,6 @@
 from enum import IntEnum
 
 from addonmanager_freecad_interface import translate
-
 from PySideWrapper import QtCore, QtWidgets
 
 
