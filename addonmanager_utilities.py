@@ -124,6 +124,13 @@ class SubprocessTimeout(subprocess.CalledProcessError):
         return f"Command '{self.cmd}' timed out and was terminated."
 
 
+def describe_subprocess_failure(error: subprocess.CalledProcessError) -> str:
+    """The description of a failed subprocess, including whatever it printed: on its own a
+    CalledProcessError only states the command and its exit code, not why it failed."""
+    printed = [text.strip() for text in (error.stdout, error.stderr) if text]
+    return "\n".join([str(error), *filter(None, printed)])
+
+
 def symlink(source, link_name):
     """Creates a symlink of a file, if possible. Note that it fails on most modern Windows
     installations"""
