@@ -17,3 +17,12 @@ license = { text = "LGPL-2.1-or-later" }
 
 [tool.black]
 line-length = 100
+
+# Run locally with: bandit -c pyproject.toml -r .
+[tool.bandit]
+exclude_dirs = [
+    "*/.venv/*",
+    "*/.worktree/*",
+    "*/CatalogCache/*",
+    "*/FreeCAD-macros/*",
+]

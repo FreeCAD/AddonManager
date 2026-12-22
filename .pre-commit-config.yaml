@@ -25,4 +25,4 @@ repos:
     rev: 92ae8b82fb422a639f0ed8d99e96cea769594e08  # frozen: 1.9.4
     hooks:
         -   id: bandit
-            args: ['-c', 'bandit.yaml']
+            args: ['-c', 'pyproject.toml']
