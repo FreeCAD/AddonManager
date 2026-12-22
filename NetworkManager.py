@@ -548,9 +548,8 @@ class NetworkManager(QtCore.QObject):
         reply: QtNetwork.QNetworkProxy,
         authenticator: QtNetwork.QAuthenticator,
     ):
-        """If proxy authentication is required, attempt to authenticate. If the GUI is running this displays
-        a window asking for credentials. If the GUI is not running, it prompts on the command line.
-        """
+        """If proxy authentication is required and the GUI is running, display a window asking for
+        credentials."""
         if fci.FreeCAD and fci.GuiUp:
             proxy_authentication = fci.loadUi(
                 os.path.join(os.path.dirname(__file__), "proxy_authentication.ui")
@@ -601,8 +600,7 @@ class NetworkManager(QtCore.QObject):
 
             toggle_password_action.toggled.connect(toggle_password_visibility)
 
-            result = proxy_authentication.exec()
-            if result == QtWidgets.QDialogButtonBox.Ok:
+            if proxy_authentication.exec() == QtWidgets.QDialog.DialogCode.Accepted:
                 authenticator.setUser(proxy_authentication.lineEditUsername.text())
                 authenticator.setPassword(proxy_authentication.lineEditPassword.text())
 
