@@ -22,7 +22,7 @@
 
 import unittest
 
-from PySideWrapper import QtWidgets
+from PySideWrapper import QtGui, QtWidgets
 
 from Widgets.addonmanager_widget_readme_browser import WidgetReadmeBrowser
 
@@ -39,3 +39,29 @@ class TestWidgetReadmeBrowser(unittest.TestCase):
 
     def test_instantiation(self):
         self.assertIsInstance(self.pdv, WidgetReadmeBrowser)
+
+    def test_images_are_displayed(self):
+        for markdown in (
+            '<img src="a.png">',
+            '<p align="center">\n<img src="a.png">\n</p>',
+            "<table><tr><td><img src='a.png'></td></tr></table>\n\nAfter",
+        ):
+            with self.subTest(markdown=markdown):
+                self.pdv.setMarkdown(markdown)
+                self.assertIn("\N{OBJECT REPLACEMENT CHARACTER}", self.pdv.toPlainText())
+
+    def test_code_is_unchanged(self):
+        for markdown in (
+            '```\n<img src="a.png">\n```',
+            "Code:\n\n    text = '<img src=\"a.png\">'",
+        ):
+            with self.subTest(markdown=markdown):
+                self.assertEqual(markdown, self.pdv._clean_markdown(markdown))
+
+    def test_wide_image_is_scaled_to_fit(self):
+        self.pdv.resize(400, 300)
+        image = QtGui.QImage(1000, 10, QtGui.QImage.Format_RGB32)
+
+        scaled = self.pdv._ensure_appropriate_width(image)
+
+        self.assertAlmostEqual(388, scaled.width() / scaled.devicePixelRatio())
