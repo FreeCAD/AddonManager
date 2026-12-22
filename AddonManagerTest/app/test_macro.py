@@ -22,9 +22,9 @@
 import base64
 import os
 import tempfile
-from typing import Dict
 import unittest
-from unittest.mock import MagicMock, patch, mock_open
+from typing import Dict
+from unittest.mock import MagicMock, mock_open, patch
 
 from addonmanager_macro import Macro
 

@@ -17,3 +17,19 @@ license = { text = "LGPL-2.1-or-later" }
 
 [tool.black]
 line-length = 100
+
+# Run locally with: bandit -c pyproject.toml -r .
+[tool.bandit]
+exclude_dirs = [
+    "*/.venv/*",
+    "*/.worktree/*",
+    "*/CatalogCache/*",
+    "*/FreeCAD-macros/*",
+]
+
+# isort sorts imports; "black" keeps its output compatible with the formatter so
+# the two hooks cannot fight over a file. line_length is not part of the profile,
+# so it has to repeat [tool.black]'s value.
+[tool.isort]
+profile = "black"
+line_length = 100

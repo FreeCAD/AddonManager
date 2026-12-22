@@ -25,9 +25,10 @@ https://wiki.FreeCAD.org/Package_metadata"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import defusedxml.ElementTree as ET
 from enum import IntEnum, auto
-from typing import Tuple, Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
+
+import defusedxml.ElementTree as ET
 
 from addonmanager_licenses import get_license_manager
 

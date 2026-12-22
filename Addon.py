@@ -25,10 +25,10 @@ import datetime
 import importlib.util
 import os
 import re
-from urllib.parse import urlparse, urlunparse
-from typing import Dict, Set, List, Optional
-from threading import Lock
 from enum import IntEnum, auto
+from threading import Lock
+from typing import Dict, List, Optional, Set
+from urllib.parse import urlparse, urlunparse
 
 # Audited: only the exception class is imported, for catching errors raised by defusedxml,
 # which re-exports this same class. All parsing is done by defusedxml. (added nosec B405)
@@ -45,14 +45,14 @@ except ImportError:
         importlib_metadata = None
 
 import addonmanager_freecad_interface as fci
-from addonmanager_macro import Macro
 import addonmanager_utilities as utils
+from addonmanager_macro import Macro
 from addonmanager_metadata import (
+    DependencyType,
     Metadata,
     MetadataReader,
     UrlType,
     Version,
-    DependencyType,
 )
 from AddonStats import AddonStats
 

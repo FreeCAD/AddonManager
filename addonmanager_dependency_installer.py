@@ -40,8 +40,8 @@ except ImportError:
         from PySide2 import QtCore  # Fall back to Qt5
 
 import addonmanager_utilities as utils
-from addonmanager_installer import AddonInstaller, MacroInstaller
 from Addon import Addon
+from addonmanager_installer import AddonInstaller, MacroInstaller
 
 translate = fci.translate
 

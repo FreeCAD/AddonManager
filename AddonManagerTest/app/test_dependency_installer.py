@@ -25,8 +25,8 @@ import os
 # Audited: used only for its types in test mocks; nothing is executed (added nosec B404)
 import subprocess  # nosec B404
 import tempfile
-from time import sleep
 import unittest
+from time import sleep
 from unittest.mock import patch
 
 from addonmanager_dependency_installer import DependencyInstaller

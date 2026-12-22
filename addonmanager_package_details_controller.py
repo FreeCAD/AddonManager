@@ -23,18 +23,16 @@
 
 import os
 
-from PySideWrapper import QtCore, QtWidgets
-
 import addonmanager_freecad_interface as fci
-
+from Addon import Addon
+from addonmanager_git import GitManager, NoGitFound
 from addonmanager_metadata import (
     get_branch_from_metadata,
     get_repo_url_from_metadata,
 )
-from addonmanager_workers_startup import CheckSingleUpdateWorker
-from addonmanager_git import GitManager, NoGitFound
-from Addon import Addon
 from addonmanager_readme_controller import ReadmeController
+from addonmanager_workers_startup import CheckSingleUpdateWorker
+from PySideWrapper import QtCore, QtWidgets
 from Widgets.addonmanager_widget_package_details_view import UpdateInformation, WarningFlags
 
 translate = fci.translate

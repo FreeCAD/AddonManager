@@ -19,27 +19,25 @@
 #                                                                              #
 ################################################################################
 
-import sys
-from enum import IntEnum
 import os
-from typing import List
+import sys
 import tempfile
 import unittest
+from enum import IntEnum
+from typing import List
 from unittest.mock import MagicMock, Mock, patch
 
-from PySideWrapper import QtWidgets, QtCore
-
+import addonmanager_freecad_interface as fci
 from Addon import Addon, MissingDependencies
 from addonmanager_installer import AddonInstaller, InstallationMethod
 from addonmanager_installer_gui import (
-    AddonInstallerGUI,
     AddonDependencyInstallerGUI,
+    AddonInstallerGUI,
     MacroInstallerGUI,
 )
-import addonmanager_freecad_interface as fci
-
-from AddonManagerTest.gui.gui_mocks import DialogWatcher, DialogInteractor, AsynchronousMonitor
 from addonmanager_metadata import Version
+from AddonManagerTest.gui.gui_mocks import AsynchronousMonitor, DialogInteractor, DialogWatcher
+from PySideWrapper import QtCore, QtWidgets
 
 translate = fci.translate
 

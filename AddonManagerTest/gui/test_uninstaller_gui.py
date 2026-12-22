@@ -33,17 +33,14 @@ except ImportError:
     except ImportError:
         from PySide2 import QtCore, QtWidgets
 
-
 import addonmanager_freecad_interface as fci
-
+from addonmanager_uninstaller_gui import AddonUninstallerGUI, UninstallScriptDialog
+from AddonManagerTest.app.mocks import MockAddon, MockMacro
 from AddonManagerTest.gui.gui_mocks import (
     DialogWatcher,
     FakeWorker,
     MockThread,
 )
-from AddonManagerTest.app.mocks import MockAddon, MockMacro
-
-from addonmanager_uninstaller_gui import AddonUninstallerGUI, UninstallScriptDialog
 
 translate = fci.translate
 

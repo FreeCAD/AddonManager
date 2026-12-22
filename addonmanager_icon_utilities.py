@@ -19,16 +19,16 @@
 #                                                                              #
 ################################################################################
 
-import defusedxml.ElementTree as ET
-import re
 import os
+import re
 import struct
-from typing import Optional, List
+from typing import List, Optional
 
-from PySideWrapper import QtCore, QtGui, QtSvg
+import defusedxml.ElementTree as ET
 
-from Addon import Addon
 import addonmanager_freecad_interface as fci
+from Addon import Addon
+from PySideWrapper import QtCore, QtGui, QtSvg
 
 MAX_ICON_BYTES = 10 * 1024 * 1024
 
@@ -95,7 +95,9 @@ def decompress_gzip_limited(data: bytes) -> Optional[bytes]:
     if len(data) > MAX_ICON_BYTES:
         return None
 
-    import io, gzip, zlib
+    import gzip
+    import io
+    import zlib
 
     max_out = min(MAX_GZIP_OUTPUT_ABS, MAX_GZIP_EXPANSION_RATIO * len(data))
     try:

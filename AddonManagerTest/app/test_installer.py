@@ -21,18 +21,18 @@
 
 """Contains the unit test class for addonmanager_installer.py non-GUI functionality."""
 
-import unittest
-from unittest.mock import Mock, patch
 import os
 import shutil
 import tempfile
+import unittest
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
-from addonmanager_installer import InstallationMethod, AddonInstaller, MacroInstaller
+from Addon import Addon
 from addonmanager_git import initialize_git
+from addonmanager_installer import AddonInstaller, InstallationMethod, MacroInstaller
 from addonmanager_metadata import MetadataReader
 from addonmanager_utilities import ProcessInterrupted
-from Addon import Addon
 from AddonManagerTest.app.mocks import MockAddon, MockGitManager, MockMacro
 
 

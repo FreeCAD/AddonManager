@@ -21,14 +21,13 @@
 
 """A Qt Widget for displaying Addon README information"""
 
-from Addon import Addon
-import addonmanager_utilities as utils
-import addonmanager_freecad_interface as fci
-
 from enum import IntEnum
 from typing import Optional
 
+import addonmanager_freecad_interface as fci
+import addonmanager_utilities as utils
 import NetworkManager
+from Addon import Addon
 from addonmanager_metadata import UrlType
 
 translate = fci.translate

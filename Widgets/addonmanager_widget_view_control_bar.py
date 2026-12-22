@@ -21,13 +21,14 @@
 
 """Defines a class derived from QWidget for displaying the bar at the top of the addons list."""
 
-from enum import IntEnum
 import os
+from enum import IntEnum
 
 from PySideWrapper import QtCore, QtGui, QtWidgets
-from .addonmanager_widget_view_selector import WidgetViewSelector
+
 from .addonmanager_widget_filter_selector import WidgetFilterSelector
 from .addonmanager_widget_search import WidgetSearch
+from .addonmanager_widget_view_selector import WidgetViewSelector
 
 translate = QtCore.QCoreApplication.translate
 

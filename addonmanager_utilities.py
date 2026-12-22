@@ -24,13 +24,12 @@
 
 # pylint: disable=deprecated-module, ungrouped-imports
 
-from dataclasses import dataclass
-from datetime import datetime
-from typing import Callable, Dict, Optional, Any, List, Tuple
+import ctypes
 import json
 import os
 import platform
 import queue
+import re
 import shutil
 import stat
 
@@ -40,14 +39,13 @@ import subprocess  # nosec B404
 import sys
 import threading
 import time
-import re
-import ctypes
-
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from PySideWrapper import QtCore, QtGui, QtWidgets, QtNetwork
-
 import addonmanager_freecad_interface as fci
+from PySideWrapper import QtCore, QtGui, QtNetwork, QtWidgets
 
 if fci.FreeCADGui:
 
@@ -68,8 +66,8 @@ else:
         urllib = None
     except ImportError:
         requests = None
-        import urllib.request
         import ssl
+        import urllib.request
 
 if fci.FreeCADGui:
     loadUi = fci.loadUi

@@ -20,44 +20,36 @@
 ################################################################################
 
 import addonmanager_freecad_interface as fci
-
-# Unit tests for the Addon Manager module
-from AddonManagerTest.app.test_utilities import (
-    TestUtilities as AddonManagerTestUtilities,
-)
-from AddonManagerTest.app.test_addon import (
-    TestAddon as AddonManagerTestAddon,
-)
-from AddonManagerTest.app.test_macro import (
-    TestMacro as AddonManagerTestMacro,
-)
-from AddonManagerTest.app.test_git import (
-    TestGit as AddonManagerTestGit,
-)
-from AddonManagerTest.app.test_installer import (
-    TestAddonInstaller as AddonManagerTestAddonInstaller,
-    TestMacroInstaller as AddonManagerTestMacroInstaller,
-)
+from AddonManagerTest.app.test_addon import TestAddon as AddonManagerTestAddon
 from AddonManagerTest.app.test_dependency_installer import (
     TestDependencyInstaller as AddonManagerTestDependencyInstaller,
 )
-from AddonManagerTest.app.test_uninstaller import (
-    TestAddonUninstaller as AddonManagerTestAddonUninstaller,
-    TestMacroUninstaller as AddonManagerTestMacroUninstaller,
-)
-from AddonManagerTest.app.test_freecad_interface import (
-    TestConsole as AddonManagerTestConsole,
-    TestParameters as AddonManagerTestParameters,
-    TestDataPaths as AddonManagerTestDataPaths,
-)
+from AddonManagerTest.app.test_freecad_interface import TestConsole as AddonManagerTestConsole
+from AddonManagerTest.app.test_freecad_interface import TestDataPaths as AddonManagerTestDataPaths
+from AddonManagerTest.app.test_freecad_interface import TestParameters as AddonManagerTestParameters
+from AddonManagerTest.app.test_git import TestGit as AddonManagerTestGit
+from AddonManagerTest.app.test_installer import TestAddonInstaller as AddonManagerTestAddonInstaller
+from AddonManagerTest.app.test_installer import TestMacroInstaller as AddonManagerTestMacroInstaller
+from AddonManagerTest.app.test_macro import TestMacro as AddonManagerTestMacro
+from AddonManagerTest.app.test_metadata import TestDependencyType as AddonManagerTestDependencyType
 from AddonManagerTest.app.test_metadata import (
-    TestDependencyType as AddonManagerTestDependencyType,
-    TestMetadataReader as AddonManagerTestMetadataReader,
-    TestMetadataReaderIntegration as AddonManagerTestMetadataReaderIntegration,
-    TestUrlType as AddonManagerTestUrlType,
-    TestVersion as AddonManagerTestVersion,
     TestMetadataAuxiliaryFunctions as AddonManagerTestMetadataAuxiliaryFunctions,
 )
+from AddonManagerTest.app.test_metadata import TestMetadataReader as AddonManagerTestMetadataReader
+from AddonManagerTest.app.test_metadata import (
+    TestMetadataReaderIntegration as AddonManagerTestMetadataReaderIntegration,
+)
+from AddonManagerTest.app.test_metadata import TestUrlType as AddonManagerTestUrlType
+from AddonManagerTest.app.test_metadata import TestVersion as AddonManagerTestVersion
+from AddonManagerTest.app.test_uninstaller import (
+    TestAddonUninstaller as AddonManagerTestAddonUninstaller,
+)
+from AddonManagerTest.app.test_uninstaller import (
+    TestMacroUninstaller as AddonManagerTestMacroUninstaller,
+)
+
+# Unit tests for the Addon Manager module
+from AddonManagerTest.app.test_utilities import TestUtilities as AddonManagerTestUtilities
 
 
 class TestListTerminator:

@@ -39,9 +39,9 @@ except ImportError:
     except ImportError:
         from PySide2 import QtCore, QtWidgets  # Fall back to Qt5
 
+import addonmanager_utilities as utils
 from addonmanager_toolbar_adapter import ToolbarAdapter
 from addonmanager_uninstaller import AddonUninstaller, MacroUninstaller
-import addonmanager_utilities as utils
 
 translate = fci.translate
 

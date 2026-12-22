@@ -34,4 +34,4 @@ jobs:
 
       - name: Run Bandit
         run: |
-          bandit -c bandit.yaml -r .
+          bandit -c pyproject.toml -r .

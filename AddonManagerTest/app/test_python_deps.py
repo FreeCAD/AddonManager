@@ -26,19 +26,19 @@ import subprocess  # nosec B404
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
-from AddonManagerTest.app.mocks import SignalCatcher
 
-from addonmanager_utilities import ProcessInterrupted
 from addonmanager_python_deps import (
     AsynchronousPipWorker,
     PackageInfo,
     PipCommand,
-    PythonPackageListModel,
-    parse_pip_list_output,
-    call_pip,
     PipFailed,
     PipInterrupted,
+    PythonPackageListModel,
+    call_pip,
+    parse_pip_list_output,
 )
+from addonmanager_utilities import ProcessInterrupted
+from AddonManagerTest.app.mocks import SignalCatcher
 
 
 class TestPythonDepsStandaloneFunctions(unittest.TestCase):

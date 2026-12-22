@@ -5,6 +5,7 @@
 # file into memory and running `exec` on its contents (so __file__ is not defined directly).
 
 import os
+
 import AddonManager
 from addonmanager_python_deps_commands import Std_AddonMgrPip
 

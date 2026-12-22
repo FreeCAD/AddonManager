@@ -5,7 +5,9 @@ import datetime
 import importlib.util
 import os
 import tempfile
-from unittest import main as unittest_main, mock, TestCase
+from unittest import TestCase
+from unittest import main as unittest_main
+from unittest import mock
 
 SCRIPT_PATH = os.path.join(
     os.path.dirname(__file__), "..", "..", "Resources", "translations", "run_translation_cycle.py"
