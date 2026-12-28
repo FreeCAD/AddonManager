@@ -97,6 +97,18 @@ are downloaded instead.
 INSTANCE = None
 
 
+def show_addon(addon_name: str) -> None:
+    """Public API: launch the Addon Manager showing the details of the named addon, as though the
+    user had clicked on it in the list.
+
+    :param addon_name: The addon's ID in the addon catalog (for a macro, the macro's name). This is
+        not necessarily the same as the display name. If there is no such addon, a warning is
+        printed and the Addon Manager shows the normal list.
+    """
+    fci.Preferences().set("SelectedAddon", addon_name)
+    INSTANCE.Activated()
+
+
 class CommandAddonManager(QtCore.QObject):
     """The main Addon Manager class and FreeCAD command"""
 
@@ -355,11 +367,11 @@ class CommandAddonManager(QtCore.QObject):
             self.populate_packages_table,
             self.load_python_constraints,
             self.activate_table_widgets,
+            self.select_addon,
             self.check_updates,
             self.check_missing_dependencies,
             self.fetch_addon_stats,
             self.fetch_addon_score,
-            self.select_addon,
         ]
         self.number_of_progress_regions = len(self.startup_sequence)
         self.current_progress_region = 0
