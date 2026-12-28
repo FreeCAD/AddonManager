@@ -21,8 +21,9 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from Addon import Addon, INTERNAL_WORKBENCHES
+from Addon import Addon, INTERNAL_WORKBENCHES, MissingDependencies
 from addonmanager_macro import Macro
 
 
@@ -446,3 +447,18 @@ class TestAddon(unittest.TestCase):
         same = Addon("A", branch="A")
         self.assertLessEqual(same, aa)
         self.assertLessEqual(aa, same)
+
+
+class TestMissingDependencies(unittest.TestCase):
+
+    @patch("Addon.MissingDependencies.package_is_installed", return_value=False)
+    def test_every_addon_that_uses_a_package_is_recorded(self, _):
+        combined = MissingDependencies()
+        for name in ("First", "Second"):
+            addon = Addon(name)
+            addon.python_requires.add("some_package")
+            dependencies = MissingDependencies()
+            dependencies.import_from_addon(addon, [])
+            combined.join(dependencies)
+
+        self.assertEqual({"some_package": {"First", "Second"}}, combined.used_by)
