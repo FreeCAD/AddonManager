@@ -20,49 +20,45 @@
 #                                                                              #
 ################################################################################
 
-import os
 import functools
+import os
 import shutil
 import tempfile
 import threading
 from typing import Dict, List
 
-from PySideWrapper import QtGui, QtCore, QtWidgets
-
-from addonmanager_workers_startup import (
-    CreateAddonListWorker,
-    CheckWorkbenchesForUpdatesWorker,
-    GetBasicAddonStatsWorker,
-    GetAddonScoreWorker,
-    CheckForMissingDependenciesWorker,
-    LoadPythonConstraintsWorker,
-)
+import addonmanager_freecad_interface as fci
+import addonmanager_utilities as utils
+import NetworkManager
+from Addon import Addon, MissingDependencies, cycle_to_sub_addon
+from addonmanager_connection_checker import ConnectionCheckerGUI
+from addonmanager_firstrun import FirstRunDialog
+from addonmanager_icon_utilities import get_icon_for_addon
 from addonmanager_installer_gui import (
+    AddonDependencyInstallerGUI,
     AddonInstallerGUI,
     MacroInstallerGUI,
-    AddonDependencyInstallerGUI,
 )
-from addonmanager_icon_utilities import get_icon_for_addon
-from addonmanager_uninstaller_gui import AddonUninstallerGUI
-from addonmanager_update_all_gui import UpdateAllGUI
-import addonmanager_utilities as utils
-import addonmanager_freecad_interface as fci
-from composite_view import CompositeView
-from Widgets.addonmanager_widget_global_buttons import WidgetGlobalButtonBar
-from Widgets.addonmanager_widget_progress_bar import Progress
-from package_list import PackageListItemModel
-from Addon import Addon, cycle_to_sub_addon, MissingDependencies
+from addonmanager_metadata import MetadataReader
 from addonmanager_python_deps_gui import (
     PythonPackageManagerGui,
 )
-from addonmanager_firstrun import FirstRunDialog
-from addonmanager_connection_checker import ConnectionCheckerGUI
-
-from addonmanager_metadata import MetadataReader
-
-import NetworkManager
-
+from addonmanager_uninstaller_gui import AddonUninstallerGUI
+from addonmanager_update_all_gui import UpdateAllGUI
+from addonmanager_workers_startup import (
+    CheckForMissingDependenciesWorker,
+    CheckWorkbenchesForUpdatesWorker,
+    CreateAddonListWorker,
+    GetAddonScoreWorker,
+    GetBasicAddonStatsWorker,
+    LoadPythonConstraintsWorker,
+)
 from AddonManagerOptions import AddonManagerOptions
+from composite_view import CompositeView
+from package_list import PackageListItemModel
+from PySideWrapper import QtCore, QtGui, QtWidgets
+from Widgets.addonmanager_widget_global_buttons import WidgetGlobalButtonBar
+from Widgets.addonmanager_widget_progress_bar import Progress
 
 translate = fci.translate
 

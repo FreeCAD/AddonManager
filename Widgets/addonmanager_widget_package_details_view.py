@@ -19,23 +19,22 @@
 #                                                                              #
 ################################################################################
 
+import os
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
-import os
 from typing import Optional
 
 from addonmanager_freecad_interface import translate
-
 from PySideWrapper import QtCore, QtWidgets
 
-from .addonmanager_widget_addon_buttons import WidgetAddonButtons
-from .addonmanager_widget_readme_browser import WidgetReadmeBrowser
 from .addonmanager_colors import (
-    warning_color_string,
     attention_color_string,
     bright_color_string,
+    warning_color_string,
 )
+from .addonmanager_widget_addon_buttons import WidgetAddonButtons
+from .addonmanager_widget_readme_browser import WidgetReadmeBrowser
 
 
 class MessageType(Enum):

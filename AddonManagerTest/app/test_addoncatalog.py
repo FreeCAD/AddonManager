@@ -6,7 +6,7 @@
 
 """Tests for the AddonCatalog and AddonCatalogEntry classes."""
 
-from unittest import mock, main, TestCase
+from unittest import TestCase, main, mock
 from unittest.mock import patch
 
 AddonCatalogEntry = None
@@ -23,7 +23,7 @@ class TestAddonCatalogEntry(TestCase):
         """Start mock for addonmanager_licenses class."""
         self.addon_patch = mock.patch.dict("sys.modules", {"addonmanager_licenses": mock.Mock()})
         self.mock_addon_module = self.addon_patch.start()
-        from AddonCatalog import AddonCatalogEntry, AddonCatalog
+        from AddonCatalog import AddonCatalog, AddonCatalogEntry
         from addonmanager_metadata import Version
 
         self.AddonCatalogEntry = AddonCatalogEntry

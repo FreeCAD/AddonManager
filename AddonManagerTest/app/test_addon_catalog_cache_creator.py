@@ -24,16 +24,14 @@ cache of the addon metadata and icons. These tests verify the functionality of i
 
 import base64
 import dataclasses
+import os
 from unittest import mock
+from unittest.mock import MagicMock, patch
 
 from pyfakefs.fake_filesystem_unittest import TestCase
-from unittest.mock import patch, MagicMock
 
-import os
-
-
-import AddonCatalogCacheCreator as accc
 import AddonCatalog
+import AddonCatalogCacheCreator as accc
 
 
 class TestRecursiveSerialize(TestCase):

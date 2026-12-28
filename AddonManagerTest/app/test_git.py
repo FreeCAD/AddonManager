@@ -20,16 +20,16 @@
 ################################################################################
 
 
-import unittest
 import os
 import shutil
 import stat
 import tempfile
 import time
+import unittest
 from zipfile import ZipFile
 
-from addonmanager_git import GitManager, NoGitFound, GitFailed, GitCancelled
 import addonmanager_utilities as utils
+from addonmanager_git import GitCancelled, GitFailed, GitManager, NoGitFound
 
 try:
     git_manager = GitManager()

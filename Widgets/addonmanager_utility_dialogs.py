@@ -20,8 +20,9 @@
 ################################################################################
 
 from enum import Enum
-from PySideWrapper import QtWidgets
+
 from addonmanager_utilities import get_main_am_window
+from PySideWrapper import QtWidgets
 
 
 class MessageDialog:

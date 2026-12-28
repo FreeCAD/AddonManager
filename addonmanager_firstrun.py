@@ -23,9 +23,8 @@
 
 import os
 
-
-from PySideWrapper import QtCore, QtGui, QtSvg, QtWidgets
 import addonmanager_freecad_interface as fci
+from PySideWrapper import QtCore, QtGui, QtSvg, QtWidgets
 
 # pylint: disable=too-few-public-methods
 

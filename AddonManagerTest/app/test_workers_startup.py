@@ -22,9 +22,10 @@
 import json
 import os
 import tempfile
-from types import SimpleNamespace
 import unittest
-from unittest.mock import patch, MagicMock
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
 import addonmanager_utilities as utils
 import addonmanager_workers_startup
 from Addon import Addon

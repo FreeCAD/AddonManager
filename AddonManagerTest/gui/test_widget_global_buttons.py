@@ -22,7 +22,6 @@
 import unittest
 
 from PySideWrapper import QtWidgets
-
 from Widgets.addonmanager_widget_global_buttons import WidgetGlobalButtonBar
 
 
