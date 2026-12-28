@@ -24,9 +24,23 @@ from unittest.mock import patch
 
 import addonmanager_freecad_interface as fci
 from Addon import Addon
-from addonmanager_update_all_gui import UpdateAllGUI
+from addonmanager_update_all_gui import UpdateAllGUI, UpdateAllWorker
 from AddonManagerTest.gui.gui_mocks import DialogInteractor, DialogWatcher
 from PySideWrapper import QtCore, QtWidgets
+
+
+class TestUpdateAllWorker(TestCase):
+
+    def test_updates_start_when_every_addon_uses_git(self):
+        addons = [Addon("Test 1"), Addon("Test 2")]
+        for addon in addons:
+            addon.prefer_git = True
+        with patch("addonmanager_update_all_gui.NetworkManager.AM_NETWORK_MANAGER"):
+            worker = UpdateAllWorker(addons)
+            with patch.object(worker, "_process_next_update") as process_next_update:
+                worker.run()
+
+        process_next_update.assert_called_once_with()
 
 
 class TestUpdateAllGUI(TestCase):
