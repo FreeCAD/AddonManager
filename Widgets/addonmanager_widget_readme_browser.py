@@ -21,12 +21,10 @@
 
 import html
 import re
+from typing import Optional
 
 import addonmanager_freecad_interface as fci
-
 from PySideWrapper import QtCore, QtGui, QtWidgets
-
-from typing import Optional
 
 # Qt silently drops any image that has no alt text
 DEFAULT_ALT_TEXT = "Image"

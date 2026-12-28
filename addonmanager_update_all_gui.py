@@ -21,19 +21,20 @@
 
 """Class to manage the display of an Update All dialog."""
 
-import threading
-from enum import IntEnum, auto
 import os
+import shutil
+import threading
+from datetime import datetime
+from enum import IntEnum, auto
 from typing import Dict, List, Set
-
-import NetworkManager
-from PySideWrapper import QtCore, QtWidgets
 
 import addonmanager_freecad_interface as fci
 import addonmanager_utilities as utils
+import NetworkManager
 from Addon import Addon, MissingDependencies
-from addonmanager_installer_gui import AddonDependencyInstallerGUI
 from addonmanager_installer import AddonInstaller, MacroInstaller
+from addonmanager_installer_gui import AddonDependencyInstallerGUI
+from PySideWrapper import QtCore, QtWidgets
 
 translate = fci.translate
 
@@ -106,13 +107,14 @@ class UpdateAllWorker(QtCore.QObject):
         self.query_sizes()
 
     def query_sizes(self):
-        """In the background, builds a list of the download sizes for all the addons being updated"""
-        for addon in self.addons:
-            if utils.should_use_git(addon):
-                self.sizes_received += 1
-                continue
-            zip_url = addon.get_zip_url()
-            NetworkManager.AM_NETWORK_MANAGER.query_download_size(zip_url)
+        """In the background, builds a list of the download sizes for all the addons being updated.
+        Updates begin once every size has arrived, or immediately if they will all use git."""
+        zip_addons = [addon for addon in self.addons if not utils.should_use_git(addon)]
+        self.sizes_received = len(self.addons) - len(zip_addons)
+        for addon in zip_addons:
+            NetworkManager.AM_NETWORK_MANAGER.query_download_size(addon.get_zip_url())
+        if not zip_addons:
+            self._process_next_update()
 
     def _update_download_size(self, _index: int, _response_code: int, content_length: int) -> None:
         with self.download_size_lock:
@@ -304,38 +306,76 @@ class UpdateAllGUI(QtCore.QObject):
     def check_for_git_migration(self):
         """The Addon Manager used to use git as the preferred installation mechanism and only
         fell back to Zip if git was unavailable (or specifically deactivated). That changed in
-        mid-2025, and Zip was made the preferred download mechanism. This function checks to see if
-        there is a .git directory present that would be deleted by doing this update and offers
-        to let the user turn on git installation (if they are a developer, for example)."""
+        mid-2025, and Zip was made the preferred download mechanism. A Zip update replaces the whole
+        addon directory, so any addon containing a .git directory is backed up first. An addon that
+        cannot be backed up is left alone, and the rest are still updated."""
 
-        addons_to_update = [
-            addon
-            for addon, checked in zip(self.model.addons_with_update, self.model.update_is_checked)
-            if checked
-        ]
-        custom_repos_lines = fci.Preferences().get("CustomRepositories").split("\n")
-        custom_repos = [line.split(" ")[0] for line in custom_repos_lines]
-        for addon in addons_to_update:
-            if addon.name in custom_repos or utils.should_use_git(addon):
+        addons_to_update = []
+        skipped_addons = []
+        for addon, checked in zip(self.model.addons_with_update, self.model.update_is_checked):
+            if not checked:
                 continue
-            path_to_addon = str(os.path.join(fci.DataPaths().mod_dir, addon.name))
-            path_to_git_directory = str(os.path.join(path_to_addon, ".git"))
-            if os.path.exists(path_to_git_directory):
-                backup_path = path_to_addon + "-backup-before-zip-migration"
-                os.rename(path_to_addon, backup_path)
-                fci.Console.PrintMessage(
-                    f"Found .git directory for Addon {addon.display_name}"
-                    " - backup created before migration to zip\n"
-                )
-                with open(os.path.join(backup_path, "ADDON_DISABLED"), "w", encoding="utf-8") as f:
-                    f.write(
-                        "This directory is a backup made before migrating from Git to Zip."
-                        " If you don't care about retaining any git information or you are"
-                        " not a developer and/or don't use git, it can be deleted safely."
-                    )
-        self.proceed()
+            if utils.should_use_git(addon) or self._back_up_git_directory(addon):
+                addons_to_update.append(addon)
+            else:
+                skipped_addons.append(addon)
 
-    def proceed(self):
+        if addons_to_update:
+            self.proceed(addons_to_update)
+        if skipped_addons:
+            self._show_skipped_addons(skipped_addons)
+
+    @staticmethod
+    def _back_up_git_directory(addon: Addon) -> bool:
+        """If the addon contains a .git directory, copy the addon to a disabled backup. The addon
+        itself is left in place, so that it is still installed if the update fails. Returns False if
+        a backup was needed but could not be made."""
+
+        path_to_addon = os.path.join(fci.DataPaths().mod_dir, addon.name)
+        if not os.path.exists(os.path.join(path_to_addon, ".git")):
+            return True
+
+        timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        backup_path = f"{path_to_addon}-backup-before-zip-migration-{timestamp}"
+        try:
+            shutil.copytree(path_to_addon, backup_path, symlinks=True)
+            with open(os.path.join(backup_path, "ADDON_DISABLED"), "w", encoding="utf-8") as f:
+                f.write(
+                    "This directory is a backup made before migrating from Git to Zip."
+                    " If you don't care about retaining any git information or you are"
+                    " not a developer and/or don't use git, it can be deleted safely."
+                )
+        except OSError as e:
+            fci.Console.PrintError(f"Failed to back up {path_to_addon} to {backup_path}: {e}\n")
+            utils.rmdir(backup_path)
+            return False
+
+        fci.Console.PrintMessage(
+            f"Found .git directory for Addon {addon.display_name}"
+            " - backup created before migration to zip\n"
+        )
+        return True
+
+    def _show_skipped_addons(self, addons: List[Addon]) -> None:
+        """Tell the user which addons are not being updated because they could not be backed up"""
+
+        message_box = QtWidgets.QMessageBox(self.dialog)
+        message_box.setObjectName("AddonManager_UpdateAllBackupFailedDialog")
+        message_box.setIcon(QtWidgets.QMessageBox.Warning)
+        message_box.setWindowTitle(translate("AddonsInstaller", "Backup failed"))
+        message_box.setText(
+            translate(
+                "AddonsInstaller",
+                "The following addons could not be backed up, and will not be updated. "
+                "See the report view for details.",
+            )
+            + "\n\n"
+            + "\n".join(addon.display_name for addon in addons)
+        )
+        message_box.setStandardButtons(QtWidgets.QMessageBox.Ok)
+        message_box.exec()
+
+    def proceed(self, addons_to_update: List[Addon]):
         """Does the updates"""
 
         if self.worker_thread is not None and self.worker_thread.isRunning():
@@ -344,11 +384,6 @@ class UpdateAllGUI(QtCore.QObject):
 
         self.progress_dialog.show()
         self.dialog.table_view.showColumn(4)  # The "Done" checkbox column
-        addons_to_update = [
-            addon
-            for addon, checked in zip(self.model.addons_with_update, self.model.update_is_checked)
-            if checked
-        ]
         self.progress_dialog.progressBar.setMaximum(len(addons_to_update))
         self.progress_dialog.progressBar.setValue(0)
         self.addon_installer = UpdateAllWorker(addons_to_update)

@@ -24,13 +24,12 @@
 import functools
 import json
 import os
-from stat import S_IREAD, S_IRGRP, S_IROTH, S_IWUSR
 import tempfile
 import unittest
+from stat import S_IREAD, S_IRGRP, S_IROTH, S_IWUSR
 from unittest.mock import patch
 
 from addonmanager_uninstaller import AddonUninstaller, MacroUninstaller
-
 from AddonManagerTest.app.mocks import MockAddon, MockMacro
 
 

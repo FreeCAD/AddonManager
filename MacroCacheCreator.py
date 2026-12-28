@@ -22,7 +22,6 @@
 """The MacroCacheCreator is an independent script run server-side to generate a cache of
 the macros and their metadata. Supports both git-based and wiki-based macros."""
 
-from collections import deque
 import contextlib
 import hashlib
 import io
@@ -32,15 +31,15 @@ import os.path
 import re
 import sys
 import urllib.parse
+import zipfile
+from collections import deque
+from typing import Dict
 
 import requests
-from typing import Dict
-import zipfile
 
-from addonmanager_macro import Macro
-from AddonCatalogCacheCreator import CacheWriter  # Borrow the git utility method from this class
 import addonmanager_icon_utilities as icon_utils
-
+from AddonCatalogCacheCreator import CacheWriter  # Borrow the git utility method from this class
+from addonmanager_macro import Macro
 from PySideWrapper import QtGui
 
 GIT_MACROS_URL = "https://github.com/FreeCAD/FreeCAD-macros.git"

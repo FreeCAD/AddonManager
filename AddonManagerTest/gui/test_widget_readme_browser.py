@@ -23,7 +23,6 @@
 import unittest
 
 from PySideWrapper import QtGui, QtWidgets
-
 from Widgets.addonmanager_widget_readme_browser import WidgetReadmeBrowser
 
 

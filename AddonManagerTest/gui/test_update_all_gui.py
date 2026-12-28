@@ -19,15 +19,31 @@
 #                                                                              #
 ################################################################################
 
+import os
+import shutil
+import tempfile
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import addonmanager_freecad_interface as fci
+from Addon import Addon
+from addonmanager_update_all_gui import UpdateAllGUI, UpdateAllWorker
+from AddonManagerTest.gui.gui_mocks import DialogInteractor, DialogWatcher
 from PySideWrapper import QtCore, QtWidgets
 
-from Addon import Addon
-from addonmanager_update_all_gui import UpdateAllGUI
-from AddonManagerTest.gui.gui_mocks import DialogWatcher, DialogInteractor
-import addonmanager_freecad_interface as fci
+
+class TestUpdateAllWorker(TestCase):
+
+    def test_updates_start_when_every_addon_uses_git(self):
+        addons = [Addon("Test 1"), Addon("Test 2")]
+        for addon in addons:
+            addon.prefer_git = True
+        with patch("addonmanager_update_all_gui.NetworkManager.AM_NETWORK_MANAGER"):
+            worker = UpdateAllWorker(addons)
+            with patch.object(worker, "_process_next_update") as process_next_update:
+                worker.run()
+
+        process_next_update.assert_called_once_with()
 
 
 class TestUpdateAllGUI(TestCase):
@@ -99,3 +115,53 @@ class TestUpdateAllGUI(TestCase):
 
         # Assert
         mock_proceed.assert_called_once()
+
+
+class TestGitMigration(TestCase):
+
+    def setUp(self):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.mod_dir = temp_dir.name
+        data_paths = patch("addonmanager_update_all_gui.fci.DataPaths")
+        data_paths.start().return_value.mod_dir = self.mod_dir
+        self.addCleanup(data_paths.stop)
+
+    def _gui_for_git_addons(self, *names: str) -> UpdateAllGUI:
+        """Mocks proceed() on the instance: a MagicMock on a QObject class crashes PySide6 6.10"""
+        for name in names:
+            os.makedirs(os.path.join(self.mod_dir, name, ".git"))
+        self.addons = [Addon(name, status=Addon.Status.UPDATE_AVAILABLE) for name in names]
+        update_all_gui = UpdateAllGUI(self.addons)
+        update_all_gui.proceed = MagicMock()
+        return update_all_gui
+
+    def test_existing_backup_does_not_prevent_update(self):
+        os.makedirs(os.path.join(self.mod_dir, "Test1-backup-before-zip-migration", "old"))
+        update_all_gui = self._gui_for_git_addons("Test1")
+
+        update_all_gui.check_for_git_migration()
+
+        update_all_gui.proceed.assert_called_once_with(self.addons)
+        self.assertTrue(os.path.isdir(os.path.join(self.mod_dir, "Test1", ".git")))
+        self.assertEqual(3, len(os.listdir(self.mod_dir)))
+
+    def test_addon_that_cannot_be_backed_up_is_skipped(self):
+        update_all_gui = self._gui_for_git_addons("Test1", "Test2")
+        real_copytree = shutil.copytree
+
+        def copytree(source, *args, **kwargs):
+            real_copytree(source, *args, **kwargs)
+            if os.path.basename(source) == "Test2":
+                raise PermissionError("Locked")
+
+        dialog_watcher = DialogWatcher(
+            "AddonManager_UpdateAllBackupFailedDialog", QtWidgets.QDialogButtonBox.Ok
+        )
+        with patch("addonmanager_update_all_gui.shutil.copytree", copytree):
+            update_all_gui.check_for_git_migration()
+
+        self.assertTrue(dialog_watcher.button_found)
+        update_all_gui.proceed.assert_called_once_with(self.addons[:1])
+        self.assertTrue(os.path.isdir(os.path.join(self.mod_dir, "Test2", ".git")))
+        self.assertEqual(3, len(os.listdir(self.mod_dir)))

@@ -22,11 +22,10 @@
 import unittest
 
 from PySideWrapper import QtWidgets
-
 from Widgets.addonmanager_widget_filter_selector import (
-    WidgetFilterSelector,
-    StatusFilter,
     ContentFilter,
+    StatusFilter,
+    WidgetFilterSelector,
 )
 
 

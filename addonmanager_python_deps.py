@@ -31,23 +31,22 @@ import shutil
 # Audited: subprocess is used only for its CalledProcessError exception type; commands run
 # through the audited wrappers in addonmanager_utilities (added nosec B404)
 import subprocess  # nosec B404
-from typing import Callable, Dict, Iterable, List, TypedDict, Optional, Set
 from enum import Enum
+from typing import Callable, Dict, Iterable, List, Optional, Set, TypedDict
+
+import addonmanager_freecad_interface as fci
 from addonmanager_metadata import Version
+from addonmanager_python_constraints import get_constraints
 from addonmanager_utilities import (
     ProcessInterrupted,
     create_pip_call,
     describe_subprocess_failure,
-    run_monitored_subprocess,
     get_pip_target_directory,
     pep503_normalize,
+    run_monitored_subprocess,
     translate,
     using_system_pip_installation_location,
 )
-
-import addonmanager_freecad_interface as fci
-from addonmanager_python_constraints import get_constraints
-
 from PySideWrapper import QtCore
 
 translate = fci.translate

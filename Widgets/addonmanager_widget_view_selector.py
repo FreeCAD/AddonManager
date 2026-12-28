@@ -21,8 +21,9 @@
 
 """Defines a QWidget-derived class for displaying the view selection buttons."""
 
-from enum import IntEnum
 import os
+from enum import IntEnum
+
 import addonmanager_freecad_interface as fci
 from PySideWrapper import QtCore, QtGui, QtWidgets
 

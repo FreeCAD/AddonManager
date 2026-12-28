@@ -53,17 +53,16 @@
 # is refused.
 """
 
-import threading
+import itertools
 import os
 import queue
-import itertools
 import tempfile
+import threading
 import time
 from typing import Dict, List, Optional, Set
 
 import addonmanager_freecad_interface as fci
 from addonmanager_preferences_migrations import migrate_proxy_settings_2025
-
 from PySideWrapper import QtCore, QtGui, QtNetwork, QtWidgets
 
 translate = fci.translate
