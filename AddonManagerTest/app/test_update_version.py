@@ -6,9 +6,8 @@ import importlib.util
 import os
 import pathlib
 import tempfile
-from unittest import TestCase
+from unittest import TestCase, mock
 from unittest import main as unittest_main
-from unittest import mock
 
 SCRIPT_PATH = os.path.join(
     os.path.dirname(__file__), "..", "..", "Resources", "tools", "update_version.py"
