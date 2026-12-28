@@ -19,6 +19,7 @@
 #                                                                              #
 ################################################################################
 
+import html
 import re
 
 import addonmanager_freecad_interface as fci
@@ -26,6 +27,34 @@ import addonmanager_freecad_interface as fci
 from PySideWrapper import QtCore, QtGui, QtWidgets
 
 from typing import Optional
+
+# Qt silently drops any image that has no alt text
+DEFAULT_ALT_TEXT = "Image"
+
+IMAGE_TAG = re.compile(r"""<img\b(?:"[^"]*"|'[^']*'|[^>"'])*>""", re.IGNORECASE)
+LINKED_IMAGE = re.compile(
+    r"(?P<link><a\b[^>]*>)\s*(?P<image>!\[[^\]]*\]\([^)]*\))\s*</a\s*>", re.IGNORECASE
+)
+HTML_BLOCK = re.compile(
+    r"<(?P<tag>p|div|center|span|h[1-6])\b[^>]*>"
+    r"(?P<contents>(?:(?!</?(?P=tag)\b).)*)"
+    r"</(?P=tag)\s*>",
+    re.IGNORECASE | re.DOTALL,
+)
+
+# Code must be displayed exactly as written, and Qt displays the images in an HTML table by itself
+PROTECTED = re.compile(
+    r"^[ \t]*(?P<fence>`{3,}|~{3,}).*?(?:^[ \t]*(?P=fence)[`~]*[ \t]*$|\Z)"
+    r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)(?P=ticks)(?!`)"
+    r"|(?P<table><table\b.*?</table\s*>)"
+    r"|(?:\A|(?<=\n\n))(?P<indented>(?: {4}|\t)[ \t]*(?![<!\[`~\s])[^\n]*(?:\n(?: {4}|\t)[^\n]*)*)",
+    re.IGNORECASE | re.DOTALL | re.MULTILINE,
+)
+# Qt discards everything after one of these unless it is explicitly closed
+VOID_TAG = re.compile(
+    r"""<(?P<contents>(?:img|br|hr)\b(?:"[^"]*"|'[^']*'|[^>"'])*?)\s*/?>""", re.IGNORECASE
+)
+LIST_ITEM = re.compile(r"(?:[-*+]|\d+[.)])\s")
 
 
 class WidgetReadmeBrowser(QtWidgets.QTextBrowser):
@@ -59,8 +88,7 @@ class WidgetReadmeBrowser(QtWidgets.QTextBrowser):
             try:
                 import markdown
 
-                html = markdown.markdown(md)
-                self.setHtml(html)
+                self.setHtml(markdown.markdown(md))
             except ImportError:
                 self.setText(md)
                 fci.Console.Warning(
@@ -68,27 +96,83 @@ class WidgetReadmeBrowser(QtWidgets.QTextBrowser):
                 )
         self.setGeometry(geometry)
 
-    def _clean_markdown(self, md: str):
-        # Remove some HTML tags (for now just img and br, which are the most common offenders that break rendering)
-        br_re = re.compile(r"<br\s*/?>", re.IGNORECASE)
-        comment_re = re.compile(r"<!--.*?-->", re.DOTALL)
-        img_re = re.compile(
-            r'<img\s+[^>]*src=["\'](?P<src>[^"\']+)["\'][^>]*'
-            r'(alt=["\'](?P<alt>[^"\']*)["\'])?[^>]*/?>',
-            re.IGNORECASE,
+    def _clean_markdown(self, md: str) -> str:
+        """Rewrite the HTML that Qt's Markdown renderer cannot display as the equivalent Markdown."""
+        protected = []
+
+        def protect(match: re.Match) -> str:
+            if match.group("indented") and self._is_in_list(match):
+                return match.group()
+            text = match.group()
+            protected.append(VOID_TAG.sub(r"<\g<contents> />", text) if match["table"] else text)
+            return f"\0{len(protected) - 1}\0"
+
+        cleaned = md.replace("\0", "").replace("\r\n", "\n")
+        cleaned = re.sub(r"<!--.*?-->", "", cleaned, flags=re.DOTALL)
+        cleaned = PROTECTED.sub(protect, cleaned)
+        cleaned = re.sub(r"<br\s*/?>", r"\n", cleaned, flags=re.IGNORECASE)
+        cleaned = self._unwrap_html_images(cleaned)
+        cleaned = IMAGE_TAG.sub(self._image_tag_to_markdown, cleaned)
+        cleaned = LINKED_IMAGE.sub(self._linked_image_to_markdown, cleaned)
+        cleaned = re.sub(r"!\[\s*\]\(", f"![{DEFAULT_ALT_TEXT}](", cleaned)
+        return re.sub(r"\0(\d+)\0", lambda match: protected[int(match.group(1))], cleaned)
+
+    @staticmethod
+    def _is_in_list(match: re.Match) -> bool:
+        """Whether indented text continues a list item, which means that it is not code."""
+        for line in reversed(match.string[: match.start()].splitlines()):
+            if LIST_ITEM.match(line.lstrip()):
+                return True
+            if line and not line[0].isspace():
+                return False
+        return False
+
+    @staticmethod
+    def _unwrap_html_images(md: str) -> str:
+        """Remove the HTML elements that surround images, since Markdown is not interpreted inside
+        of an HTML block. Works from the innermost element outward."""
+
+        def unwrap(match: re.Match) -> str:
+            contents = match.group("contents")
+            if not IMAGE_TAG.search(contents) and "![" not in contents:
+                return match.group()
+            lines = [line.strip() for line in contents.strip().splitlines()]
+            text_before = match.string[: match.start()].rpartition("\n")[2]
+            if text_before.strip():
+                return " ".join(lines)
+            return "\n\n" + "\n".join(lines) + "\n\n"
+
+        previous = None
+        while md != previous:
+            previous = md
+            md = HTML_BLOCK.sub(unwrap, md)
+        return md
+
+    @staticmethod
+    def _attribute(tag: str, name: str) -> str:
+        """The value of an attribute of an HTML tag, or an empty string if it has none."""
+        match = re.search(
+            rf"""(?<![\w-]){name}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", tag, re.IGNORECASE
         )
+        return html.unescape(next(filter(None, match.groups()), "")).strip() if match else ""
 
-        # Replace html images to markdown
-        def _markdown_img(m):
-            src = m.group("src")
-            alt = m.group("alt") or ""
-            return f"![{alt}]({src})"
+    @classmethod
+    def _image_tag_to_markdown(cls, match: re.Match) -> str:
+        source = cls._attribute(match.group(), "src")
+        if not source:
+            return match.group()
+        alt_text = re.sub(r"[\[\]\\\s]+", " ", cls._attribute(match.group(), "alt")).strip()
+        return f"![{alt_text}]({cls._escape_url(source)})"
 
-        cleaned = br_re.sub(r"\n", md)
-        cleaned = comment_re.sub("", cleaned)
-        cleaned = img_re.sub(_markdown_img, cleaned)
+    @classmethod
+    def _linked_image_to_markdown(cls, match: re.Match) -> str:
+        target = cls._attribute(match.group("link"), "href")
+        image = match.group("image")
+        return f"[{image}]({cls._escape_url(target)})" if target else image
 
-        return cleaned
+    @staticmethod
+    def _escape_url(url: str) -> str:
+        return url.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
 
     def set_resource(self, resource_url: str, image: Optional[QtGui.QImage]):
         """Once a resource has been fetched (or the fetch has failed), this method should be used to inform the widget
@@ -116,10 +200,15 @@ class WidgetReadmeBrowser(QtWidgets.QTextBrowser):
         return super().loadResource(resource_type, name)
 
     def _ensure_appropriate_width(self, image: QtGui.QImage) -> QtGui.QImage:
-        ninety_seven_percent = self.width() * 0.97
-        if image.width() < ninety_seven_percent:
+        """Shrink an image that is too wide for the widget, keeping enough pixels for it to be sharp
+        on a high-resolution screen."""
+        available_width = int(self.width() * 0.97)
+        if available_width <= 0 or image.width() <= available_width:
             return image
-        return image.scaledToWidth(ninety_seven_percent)
+        pixel_width = min(image.width(), int(available_width * self.devicePixelRatioF()))
+        scaled = image.scaledToWidth(pixel_width, QtCore.Qt.SmoothTransformation)
+        scaled.setDevicePixelRatio(pixel_width / available_width)
+        return scaled
 
     def _create_full_url(self, url: str) -> str:
         if url.startswith("http"):
