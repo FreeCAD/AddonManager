@@ -20,24 +20,21 @@
 ################################################################################
 
 import addonmanager_freecad_interface as fci
-
-from AddonManagerTest.gui.test_workers_utility import (
-    TestWorkersUtility as AddonManagerTestWorkersUtility,
-)
-from AddonManagerTest.gui.test_workers_startup import (
-    TestWorkersStartup as AddonManagerTestWorkersStartup,
-)
-from AddonManagerTest.gui.test_installer_gui import (
-    TestInstallerGui as AddonManagerTestInstallerGui,
-)
+from AddonManagerTest.gui.test_installer_gui import TestInstallerGui as AddonManagerTestInstallerGui
 from AddonManagerTest.gui.test_installer_gui import (
     TestMacroInstallerGui as AddonManagerTestMacroInstallerGui,
+)
+from AddonManagerTest.gui.test_uninstaller_gui import (
+    TestUninstallerGUI as AddonManagerTestUninstallerGUI,
 )
 from AddonManagerTest.gui.test_update_all_gui import (
     TestUpdateAllGui as AddonManagerTestUpdateAllGui,
 )
-from AddonManagerTest.gui.test_uninstaller_gui import (
-    TestUninstallerGUI as AddonManagerTestUninstallerGUI,
+from AddonManagerTest.gui.test_workers_startup import (
+    TestWorkersStartup as AddonManagerTestWorkersStartup,
+)
+from AddonManagerTest.gui.test_workers_utility import (
+    TestWorkersUtility as AddonManagerTestWorkersUtility,
 )
 
 

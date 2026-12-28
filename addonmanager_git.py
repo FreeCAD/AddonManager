@@ -29,11 +29,11 @@ import shutil
 
 # Audited: subprocess calls use fixed argument lists and no shell (added nosec B404)
 import subprocess  # nosec B404
-from typing import Callable, List, Dict, Optional
 import time
+from typing import Callable, Dict, List, Optional
 
-import addonmanager_utilities as utils
 import addonmanager_freecad_interface as fci
+import addonmanager_utilities as utils
 
 translate = fci.translate
 

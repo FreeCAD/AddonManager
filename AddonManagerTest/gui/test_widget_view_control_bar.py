@@ -22,7 +22,6 @@
 import unittest
 
 from PySideWrapper import QtCore, QtWidgets
-
 from Widgets.addonmanager_widget_view_control_bar import WidgetViewControlBar
 
 

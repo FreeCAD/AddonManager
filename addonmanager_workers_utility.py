@@ -29,10 +29,10 @@ except ImportError:
     except ImportError:
         from PySide2 import QtCore
 
-import NetworkManager
 import threading
 
 import addonmanager_freecad_interface as fci
+import NetworkManager
 
 translate = fci.translate
 

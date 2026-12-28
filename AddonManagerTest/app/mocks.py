@@ -28,7 +28,7 @@ from typing import List
 
 # The real exception types, so that code under test catches what this mock raises. Importing them
 # does not require git to be installed: only constructing a real GitManager does.
-from addonmanager_git import GitFailed, GitCancelled
+from addonmanager_git import GitCancelled, GitFailed
 
 
 class MockConsole:

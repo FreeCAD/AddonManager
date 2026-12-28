@@ -34,7 +34,6 @@ except ImportError:
         from PySide2 import QtCore
 
 import addonmanager_freecad_interface as fci
-
 from AddonManagerTest.gui.gui_mocks import FakeNetworkManager
 
 WORKER_TIMEOUT_MS = 5000

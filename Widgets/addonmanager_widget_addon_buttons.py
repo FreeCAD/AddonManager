@@ -25,7 +25,6 @@ import os
 from typing import List
 
 from addonmanager_freecad_interface import translate
-
 from PySideWrapper import QtCore, QtGui, QtWidgets
 from Widgets.spinner import Spinner
 

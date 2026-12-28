@@ -23,17 +23,16 @@
 """Unified handler for FreeCAD macros that can be obtained from different sources."""
 import base64
 import binascii
+import codecs
+import io
 import os
 import re
-import io
-import codecs
 from html import unescape
-from typing import Dict, Tuple, List, Union, Optional
-
-from addonmanager_macro_parser import MacroParser
-import addonmanager_utilities as utils
+from typing import Dict, List, Optional, Tuple, Union
 
 import addonmanager_freecad_interface as fci
+import addonmanager_utilities as utils
+from addonmanager_macro_parser import MacroParser
 
 translate = fci.translate
 

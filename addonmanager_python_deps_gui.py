@@ -22,11 +22,10 @@
 """GUI for python dependency management."""
 
 from pathlib import Path
+
 import addonmanager_freecad_interface as fci
 from addonmanager_python_deps import PythonPackageListModel
-
 from PySideWrapper import QtCore, QtWidgets
-
 
 translate = fci.translate
 base_path = Path(__file__).parent
