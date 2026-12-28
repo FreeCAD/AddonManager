@@ -30,5 +30,15 @@ process runs to cache all macros from both [the GitHub repository](https://githu
 and [the Wiki](https://wiki.freecad.org/Macros_recipes). All official catalog-based addons and macros are downloaded from
 that server.
 
+### Opening the Addon Manager from Other Code
+
+To launch the Addon Manager showing the details of a specific addon, call `show_addon` with the addon's ID from the
+addon catalog (or, for a macro, the macro's name):
+
+```python
+import AddonManager
+AddonManager.show_addon("Curves")
+```
+
 Bug reports and pull requests are welcome. Please make sure you are familiar with
 [the contributing process](https://github.com/FreeCAD/FreeCAD/blob/main/CONTRIBUTING.md).
