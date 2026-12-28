@@ -27,7 +27,6 @@ import unittest
 from unittest.mock import patch
 
 from PySideWrapper import QtWidgets
-
 from Widgets.addonmanager_widget_package_details_view import (
     PackageDetailsView,
     UpdateInformation,

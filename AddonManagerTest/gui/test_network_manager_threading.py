@@ -26,9 +26,8 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from PySideWrapper import QtCore
-
 import NetworkManager
+from PySideWrapper import QtCore
 
 TEST_URL = "https://example.com/test"
 THREAD_TIMEOUT_MS = 5000

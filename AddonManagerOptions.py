@@ -21,17 +21,16 @@
 
 """Contains the Addon Manager's preferences dialog management class"""
 
-import os
-from enum import IntEnum
 import ipaddress
+import os
 import re
+from enum import IntEnum
 from typing import Tuple
 
 import addonmanager_freecad_interface as fci
 from addonmanager_preferences_migrations import migrate_proxy_settings_2025
 from NetworkManager import ForceReinitializeNetworkManager
-
-from PySideWrapper import QtCore, QtGui, QtWidgets, QtNetwork, QtSvg
+from PySideWrapper import QtCore, QtGui, QtNetwork, QtSvg, QtWidgets
 
 translate = fci.translate
 

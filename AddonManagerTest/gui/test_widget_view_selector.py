@@ -22,8 +22,7 @@
 import unittest
 
 from PySideWrapper import QtWidgets
-
-from Widgets.addonmanager_widget_view_selector import WidgetViewSelector, AddonManagerDisplayStyle
+from Widgets.addonmanager_widget_view_selector import AddonManagerDisplayStyle, WidgetViewSelector
 
 
 class TestWidgetViewSelector(unittest.TestCase):

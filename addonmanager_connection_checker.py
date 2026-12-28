@@ -22,9 +22,8 @@
 """System for checking the network connection status asynchronously."""
 
 import addonmanager_freecad_interface as fci
-from PySideWrapper import QtCore, QtWidgets
-
 from addonmanager_workers_utility import ConnectionChecker
+from PySideWrapper import QtCore, QtWidgets
 from Widgets.addonmanager_utility_dialogs import MessageDialog
 
 translate = fci.translate
