@@ -97,18 +97,17 @@ class PackageList(QtWidgets.QWidget):
         self.item_filter.setHideUnlicensed(fci.Preferences().get("HideUnlicensed"))
 
     def select_addon(self, addon_name: str):
-        for index, addon in enumerate(self.item_model.repos):
+        """Act as though the user clicked on the named addon, even if the current filter hides it"""
+        for row, addon in enumerate(self.item_model.repos):
             if addon.name == addon_name:
-                row_index = self.item_model.createIndex(index, 0)
-                if self.item_filter.filterAcceptsRow(index):
-                    self.ui.listPackages.setCurrentIndex(row_index)
-                else:
-                    fci.Console.PrintLog(
-                        f"Addon {addon_name} is not visible given current "
-                        "filter: not selecting it."
-                    )
+                index = self.item_filter.mapFromSource(self.item_model.index(row, 0))
+                self.ui.listPackages.setCurrentIndex(index)
+                self.itemSelected.emit(addon)
                 return
-        fci.Console.PrintLog(f"Could not find addon '{addon_name}' to select it")
+        fci.Console.PrintWarning(
+            translate("AddonsInstaller", "Could not find addon '{}' to select").format(addon_name)
+            + "\n"
+        )
 
     def on_listPackages_clicked(self, index: QtCore.QModelIndex):
         """Determine what addon was selected and emit the itemSelected signal with it as
