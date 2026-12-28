@@ -830,6 +830,13 @@ class TestAddonDependencyInstallerGUI(unittest.TestCase):
         self.assertTrue(proceed_monitor.good())
         self.assertFalse(cancel_monitor.good())
 
+    @staticmethod
+    def _stop_worker_thread(gui: AddonDependencyInstallerGUI):
+        """Qt aborts the whole process if a QThread is destroyed while it is still running. The
+        thread is destroyed along with the gui that owns it, so the gui must outlive the test."""
+        gui.dependency_worker_thread.quit()
+        gui.dependency_worker_thread.wait()
+
     class MockDependencyInstaller(QtCore.QObject):
         no_python_exe = QtCore.Signal()
         no_pip = QtCore.Signal(str)
@@ -905,6 +912,7 @@ class TestAddonDependencyInstallerGUI(unittest.TestCase):
 
         # Act
         gui.run()
+        self.addCleanup(self._stop_worker_thread, gui)
         gui.dependency_installer.run()  # Called manually to avoid threading during the test
 
         while dialog_watcher.timer.isActive():
