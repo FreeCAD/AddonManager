@@ -104,13 +104,14 @@ class UpdateAllWorker(QtCore.QObject):
         self.query_sizes()
 
     def query_sizes(self):
-        """In the background, builds a list of the download sizes for all the addons being updated"""
-        for addon in self.addons:
-            if utils.should_use_git(addon):
-                self.sizes_received += 1
-                continue
-            zip_url = addon.get_zip_url()
-            NetworkManager.AM_NETWORK_MANAGER.query_download_size(zip_url)
+        """In the background, builds a list of the download sizes for all the addons being updated.
+        Updates begin once every size has arrived, or immediately if they will all use git."""
+        zip_addons = [addon for addon in self.addons if not utils.should_use_git(addon)]
+        self.sizes_received = len(self.addons) - len(zip_addons)
+        for addon in zip_addons:
+            NetworkManager.AM_NETWORK_MANAGER.query_download_size(addon.get_zip_url())
+        if not zip_addons:
+            self._process_next_update()
 
     def _update_download_size(self, _index: int, _response_code: int, content_length: int) -> None:
         with self.download_size_lock:
