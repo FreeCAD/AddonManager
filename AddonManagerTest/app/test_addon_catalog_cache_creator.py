@@ -24,7 +24,9 @@ cache of the addon metadata and icons. These tests verify the functionality of i
 
 import base64
 import dataclasses
+import io
 import os
+import zipfile
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
@@ -458,6 +460,27 @@ class TestCacheWriter(TestCase):
         processed_order = [call.args[0] for call in mock_create_single_addon.call_args_list]
         self.assertEqual(["TestMod3", "TestMod1", "TestMod2", "TestMod4"], processed_order)
 
+    @patch("AddonCatalogCacheCreator.requests.get")
+    def test_zip_download_replaces_the_existing_copy_on_success(self, mock_get):
+        """A good download is extracted beside the cached copy and swapped in, so the addon is
+        refreshed and no staging directory is left behind."""
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as zf:
+            zf.writestr("package.xml", "<package/>")
+        mock_get.return_value = MagicMock(status_code=200, content=buffer.getvalue())
+        entry = AddonCatalog.AddonCatalogEntry({"zip_url": "https://some.url/addon.zip"})
+        writer = accc.CacheWriter()
+        dirname = writer.get_directory_name("TestMod", 0, entry)
+        self.fake_fs().create_file(os.path.join(os.getcwd(), dirname, "stale-file"))
+
+        writer.create_local_copy_of_single_addon_with_zip("TestMod", 0, entry)
+
+        self.assertTrue(os.path.exists(os.path.join(os.getcwd(), dirname, "package.xml")))
+        self.assertFalse(os.path.exists(os.path.join(os.getcwd(), dirname, "stale-file")))
+        self.assertFalse(os.path.exists(os.path.join(os.getcwd(), dirname + ".new")))
+        self.assertIsNotNone(entry.last_update_time)
+        self.assertEqual({}, writer.clone_errors)
+
 
 class TestCacheWriterGitUpdate(TestCase):
     """Tests of the git commands used to bring an existing local clone up to date."""
@@ -605,17 +628,59 @@ class TestCacheWriterGitUpdate(TestCase):
         self.assertEqual(accc.MAX_ATTEMPTS - 1, mock_sleep.call_count)
         self.assertIn("TestMod", writer.clone_errors)
 
-    @patch("AddonCatalogCacheCreator.utils.rmdir")
     @patch("AddonCatalogCacheCreator.subprocess.run")
-    def test_clone_or_update_removes_leftover_directory_before_clone_attempt(
-        self, mock_run, mock_rmdir
-    ):
-        """A partial checkout left by an earlier killed attempt doesn't block a clean retry."""
-        mock_run.return_value.returncode = 0
-        self.fake_fs().create_dir(os.path.join(os.getcwd(), "TestMod", "partial-checkout"))
+    def test_clone_or_update_builds_the_clone_in_a_staging_directory(self, mock_run):
+        """A clone is built next to the directory in use and moved into place, so a leftover
+        partial checkout never blocks a retry and the old copy outlives every failed attempt."""
+
+        def fake_clone(command, **_):
+            os.makedirs(os.path.join(os.getcwd(), command[-1]))
+            return MagicMock(returncode=0)
+
+        mock_run.side_effect = fake_clone
+        self.fake_fs().create_file(os.path.join(os.getcwd(), "TestMod", "old-file"))
+        self.fake_fs().create_file(os.path.join(os.getcwd(), "TestMod.new", "partial-checkout"))
         writer = accc.CacheWriter()
         writer.clone_or_update("TestMod", "https://some.url", "main")
-        mock_rmdir.assert_any_call("TestMod")
+        self.assertEqual(
+            [
+                [
+                    "git",
+                    "clone",
+                    "--depth",
+                    "1",
+                    "--branch",
+                    "main",
+                    "https://some.url",
+                    "TestMod.new",
+                ]
+            ],
+            self.issued_commands(mock_run),
+        )
+        self.assertFalse(mock_run.call_count > 1)  # one attempt is enough when the clone works
+        self.assertTrue(os.path.isdir(os.path.join(os.getcwd(), "TestMod")))
+        self.assertFalse(os.path.exists(os.path.join(os.getcwd(), "TestMod", "old-file")))
+        self.assertFalse(
+            os.path.exists(os.path.join(os.getcwd(), "TestMod.new", "partial-checkout"))
+        )
+        self.assertFalse(os.path.exists(os.path.join(os.getcwd(), "TestMod.new")))
+        self.assertEqual({}, writer.clone_errors)
+
+    @patch("AddonCatalogCacheCreator.time.sleep")
+    @patch("AddonCatalogCacheCreator.subprocess.run")
+    def test_clone_or_update_keeps_the_existing_copy_when_every_clone_attempt_fails(
+        self, mock_run, mock_sleep
+    ):
+        """The reviewer's failure mode: the remote host is unreachable. Rebuilding the cache entry
+        must not be the reason the cache ends up with nothing."""
+        mock_run.return_value.returncode = 1
+        self.fake_fs().create_file(os.path.join(os.getcwd(), "TestMod", ".git", "HEAD"))
+        self.fake_fs().create_file(os.path.join(os.getcwd(), "TestMod", "package.xml"))
+        writer = accc.CacheWriter()
+        with self.assertRaises(RuntimeError):
+            writer.clone_or_update("TestMod", "https://some.url", "main")
+        self.assertTrue(os.path.exists(os.path.join(os.getcwd(), "TestMod", "package.xml")))
+        self.assertIn("TestMod", writer.clone_errors)
 
     @patch("AddonCatalogCacheCreator.time.sleep")
     @patch("AddonCatalogCacheCreator.subprocess.run")
@@ -641,19 +706,31 @@ class TestCacheWriterGitUpdate(TestCase):
     def test_clone_or_update_reclones_after_exhausting_update_retries(
         self, mock_fetch_and_reset, mock_run, mock_sleep
     ):
-        """If every in-place update attempt fails, the local copy is deleted and cloned again as a
-        last resort: an un-updatable clone must not keep an addon stale forever."""
+        """If every in-place update attempt fails, the local copy is rebuilt as a last resort: an
+        un-updatable clone must not keep an addon stale forever."""
         mock_fetch_and_reset.side_effect = RuntimeError("persistent failure")
-        mock_run.return_value.returncode = 0
+
+        def fake_clone(command, **_):
+            os.makedirs(os.path.join(os.getcwd(), command[-1]))
+            return MagicMock(returncode=0)
+
+        mock_run.side_effect = fake_clone
         clone_path = os.path.join(os.getcwd(), "TestMod")
-        self.fake_fs().create_file(
-            os.path.join(clone_path, ".git", "HEAD"), contents="ref: refs/heads/main\n"
-        )
+        self.fake_fs().create_file(os.path.join(clone_path, ".git", "HEAD"), contents="stale\n")
         writer = accc.CacheWriter()
         writer.clone_or_update("TestMod", "https://some.url", "main")
         self.assertEqual(accc.MAX_ATTEMPTS, mock_fetch_and_reset.call_count)
         self.assertIn(
-            ["git", "clone", "--depth", "1", "--branch", "main", "https://some.url", "TestMod"],
+            [
+                "git",
+                "clone",
+                "--depth",
+                "1",
+                "--branch",
+                "main",
+                "https://some.url",
+                "TestMod.new",
+            ],
             self.issued_commands(mock_run),
         )
         self.assertEqual({}, writer.clone_errors)
@@ -664,10 +741,12 @@ class TestCacheWriterGitUpdate(TestCase):
     def test_clone_or_update_raises_when_update_and_reclone_both_fail(
         self, mock_fetch_and_reset, mock_run, mock_sleep
     ):
-        """Only when the last-resort re-clone fails too is the addon reported as failed."""
+        """Only when the last-resort re-clone fails too is the addon reported as failed, and the
+        copy that was there before is left alone."""
         mock_fetch_and_reset.side_effect = RuntimeError("persistent failure")
         mock_run.return_value.returncode = 1
-        self.fake_fs().create_dir(os.path.join(os.getcwd(), "TestMod", ".git"))
+        clone_path = os.path.join(os.getcwd(), "TestMod")
+        self.fake_fs().create_file(os.path.join(clone_path, ".git", "HEAD"), contents="stale\n")
         writer = accc.CacheWriter()
         with self.assertRaises(RuntimeError):
             writer.clone_or_update("TestMod", "https://some.url", "main")
@@ -732,3 +811,12 @@ class TestCacheWriterGitUpdate(TestCase):
                 ]
             ),
         )
+
+    def test_replace_directory_restores_the_old_copy_when_the_move_fails(self):
+        """If the built directory can't be moved into place, the old one is put back: the cache
+        must never be left with neither version."""
+        self.fake_fs().create_file(os.path.join(os.getcwd(), "TestMod", "package.xml"))
+        with self.assertRaises(RuntimeError):
+            accc.CacheWriter._replace_directory("TestMod.new", "TestMod")
+        self.assertTrue(os.path.exists(os.path.join(os.getcwd(), "TestMod", "package.xml")))
+        self.assertFalse(os.path.exists(os.path.join(os.getcwd(), "TestMod.old")))

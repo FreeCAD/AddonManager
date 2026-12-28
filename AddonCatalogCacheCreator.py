@@ -23,13 +23,8 @@
 Intended to be run by a server-side systemd timer to generate a file that is then loaded by the
 Addon Manager in each FreeCAD installation."""
 
-import datetime
-import shutil
-import sys
-from dataclasses import is_dataclass, fields
-from typing import Any, Dict, List, Optional, Set, Tuple
-
 import base64
+import datetime
 import enum
 import hashlib
 import io
@@ -37,29 +32,32 @@ import json
 import os
 import posixpath
 import re
-import requests
+import shutil
 
 # Audited: all subprocess calls in this module are fixed git argument lists run with no shell;
 # the variable arguments (url, branch, name) come from the addon index this tool exists to
 # process (added nosec B404, and B603/B607 at the call sites)
 import subprocess  # nosec B404
+import sys
 import time
 import traceback
 import zipfile
+from dataclasses import fields, is_dataclass
+from types import SimpleNamespace
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 # Audited: only the exception class is imported, for catching errors raised by defusedxml,
 # which re-exports this same class. All parsing is done by defusedxml. (added nosec B405)
 from xml.etree.ElementTree import ParseError as XmlParseError  # nosec B405
 
+import requests
 from defusedxml import DefusedXmlException
+from scour import scour
 
 import AddonCatalog
 import addonmanager_icon_utilities as icon_utils
 import addonmanager_metadata
 import addonmanager_utilities as utils
-
-from scour import scour
-from types import SimpleNamespace
 
 ADDON_CATALOG_URL = "https://raw.githubusercontent.com/FreeCAD/Addons/main/Data/Index.json"
 BASE_DIRECTORY = "./CatalogCache"
@@ -130,6 +128,9 @@ class CacheWriter:
             self.cwd = os.path.normpath(os.path.join(os.getcwd(), BASE_DIRECTORY))
         self._cache = {}
         self._sanitize_counter = 0
+
+        os.environ["GIT_CEILING_DIRECTORIES"] = self.cwd
+
         self._directory_name_cache: Dict[str, str] = {}
         self._previously_failed_addon_ids: Set[str] = set()
 
@@ -530,25 +531,33 @@ class CacheWriter:
             self.clone_errors[extract_to_dir] = error_message
             return
 
-        if os.path.exists(extract_to_dir):
-            utils.rmdir(extract_to_dir)
-        os.makedirs(extract_to_dir, exist_ok=True)
+        # Extract next to the existing copy and only swap it in once it is complete: a corrupt or
+        # truncated zip must not cost the cache the good copy it already has.
+        staging_dir = extract_to_dir + ".new"
+        if os.path.exists(staging_dir):
+            utils.rmdir(staging_dir)
+        os.makedirs(staging_dir, exist_ok=True)
 
+        last_update_time = None
         try:
             with zipfile.ZipFile(io.BytesIO(response.content)) as zip_file:
-                latest = max(
+                last_update_time = max(
                     (info.date_time for info in zip_file.infolist() if not info.is_dir()),
                     default=None,
                 )
-                if latest is not None:
-                    catalog_entry.last_update_time = datetime.datetime(*latest).isoformat()
-                zip_file.extractall(path=extract_to_dir)
+                zip_file.extractall(path=staging_dir)
         except (zipfile.BadZipFile, OSError) as e:
+            utils.rmdir(staging_dir)
             error_message = (
                 f"Downloaded zip data for {addon_id} from {catalog_entry.zip_url} is invalid"
             )
             print(f"ERROR: {error_message}: {e}\n{traceback.format_exc()}", flush=True)
             self.clone_errors[extract_to_dir] = f"{error_message}: {e}"
+            return
+
+        if last_update_time is not None:
+            catalog_entry.last_update_time = datetime.datetime(*last_update_time).isoformat()
+        self._replace_directory(staging_dir, extract_to_dir)
 
     @staticmethod
     def _tail(text: object, limit: int = 2000) -> str:
@@ -562,13 +571,16 @@ class CacheWriter:
 
     def clone_with_retries(self, url: str, branch: str, target_dir: str) -> None:
         """Attempt a shallow 'git clone' of url/branch into target_dir, retrying up to
-        MAX_ATTEMPTS times."""
+        MAX_ATTEMPTS times. The clone is built beside target_dir and moves into place only once it
+        has completed, so every failed attempt leaves an existing copy of target_dir intact: when
+        the remote host is down, the cache keeps serving whatever good data it already had."""
+        staging_dir = target_dir + ".new"
         # Shallow, but do include the last commit on each branch and tag
-        command = ["git", "clone", "--depth", "1", "--branch", branch, url, target_dir]
+        command = ["git", "clone", "--depth", "1", "--branch", branch, url, staging_dir]
         last_error_message = "unknown error"
         for attempt in range(1, MAX_ATTEMPTS + 1):
-            if os.path.exists(target_dir):
-                utils.rmdir(target_dir)
+            if os.path.exists(staging_dir):
+                utils.rmdir(staging_dir)
             print(f"Cloning {url} to {target_dir}", flush=True)
             try:
                 completed_process = subprocess.run(  # nosec B603
@@ -579,6 +591,7 @@ class CacheWriter:
                 detail = self._tail(e.stderr)
             else:
                 if completed_process.returncode == 0:
+                    self._replace_directory(staging_dir, target_dir)
                     return
                 summary = f"Failed to clone {url}: git exited with {completed_process.returncode}"
                 detail = self._tail(completed_process.stderr)
@@ -586,18 +599,39 @@ class CacheWriter:
             print(f"WARNING: {last_error_message} (attempt {attempt}/{MAX_ATTEMPTS})", flush=True)
             if attempt < MAX_ATTEMPTS:
                 time.sleep(RETRY_DELAY_SECONDS)
-        if os.path.exists(target_dir):
-            utils.rmdir(target_dir)
+        if os.path.exists(staging_dir):
+            utils.rmdir(staging_dir)
         raise RuntimeError(f"{last_error_message}\nafter {MAX_ATTEMPTS} attempts")
+
+    @staticmethod
+    def _replace_directory(new_dir: str, target_dir: str) -> None:
+        """Move a fully-built directory into place over target_dir, which is only removed once the
+        new directory is in position. If the move fails, the old directory is put back, so the
+        cache is never left with neither of the two."""
+        old_dir = target_dir + ".old"
+        try:
+            if os.path.exists(old_dir):
+                utils.rmdir(old_dir)
+            if os.path.exists(target_dir):
+                os.rename(target_dir, old_dir)
+            os.rename(new_dir, target_dir)
+        except OSError as e:
+            if not os.path.exists(target_dir) and os.path.exists(old_dir):
+                os.rename(old_dir, target_dir)
+            utils.rmdir(new_dir)
+            raise RuntimeError(f"Failed to move {new_dir} into place as {target_dir}: {e}") from e
+        if os.path.exists(old_dir):
+            utils.rmdir(old_dir)
 
     def clone_or_update(self, name: str, url: str, branch: str) -> None:
         """If a directory called "name" exists, and it contains a subdirectory called .git,
         then the local copy is fetched and hard reset onto the requested ref; otherwise we use
         'git clone' to make a shallow copy of the repo. Transient failures are retried before
-        giving up. If updating an existing copy fails every attempt, that copy is deleted and
-        re-cloned as a last resort, so a clone that can no longer be updated (corrupt .git,
-        refs that no longer resolve, a repo that was re-created upstream) still gets rebuilt.
-        Only if that re-clone also fails is the addon reported as failed for this run."""
+        giving up. If updating an existing copy fails every attempt, that copy is re-cloned as a
+        last resort, so a clone that can no longer be updated (corrupt .git, refs that no longer
+        resolve, a repo that was re-created upstream) still gets rebuilt. The existing copy is
+        replaced only once a fresh clone has succeeded. Only if that re-clone also fails is the
+        addon reported as failed for this run."""
 
         if not os.path.exists(os.path.join(os.getcwd(), name, ".git")):
             try:
@@ -630,20 +664,20 @@ class CacheWriter:
 
         if last_error is not None:
             # Last resort: the existing copy is beyond a plain fetch-and-reset, so rebuild it from
-            # scratch. clone_with_retries removes the directory before each attempt, so a partial
-            # or corrupt copy can't block the clone.
+            # scratch. The failed copy stays where it is until a fresh clone has succeeded, so an
+            # unreachable remote costs this addon nothing but a stale cache entry for one run.
             self._reclone_after_failed_update(name, url, branch, last_error)
 
     def _reclone_after_failed_update(
         self, name: str, url: str, branch: str, update_error: RuntimeError
     ) -> None:
-        """Delete the local copy of name and clone it again, after every attempt to update it in
-        place failed. Raises RuntimeError (and records it for this addon) if the re-clone fails
-        too; on success the stale copy is simply gone, replaced by a good one."""
+        """Clone name again, after every attempt to update it in place failed, replacing the
+        existing copy only if that succeeds. Raises RuntimeError (and records it for this addon)
+        if the re-clone fails too; on success the stale copy is gone, replaced by a good one."""
 
         print(
-            f"WARNING: Could not update {name} after {MAX_ATTEMPTS} attempts, deleting it and "
-            f"re-cloning. Last update error: {update_error}",
+            f"WARNING: Could not update {name} after {MAX_ATTEMPTS} attempts, re-cloning it. "
+            f"Last update error: {update_error}",
             flush=True,
         )
         try:
