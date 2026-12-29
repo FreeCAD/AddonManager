@@ -203,7 +203,9 @@ def remove_directory_if_empty(dir_to_remove):
 
 
 def restart_freecad():
-    """Shuts down and restarts FreeCAD"""
+    """Shuts down and restarts FreeCAD. On macOS the app bundle is relaunched, rather than the
+    executable inside it, so that the new process is recognized as FreeCAD.app. It is launched as a
+    new instance because the old one may still be shutting down."""
 
     if not QtCore or not QtWidgets:
         return
@@ -211,24 +213,27 @@ def restart_freecad():
     args = QtWidgets.QApplication.arguments()[1:]
     if fci.FreeCADGui and fci.FreeCADGui.getMainWindow().close():
         if sys.platform == "darwin":
-            app = macos_app_bundle_dir()
-            # -n: allow to launch a second instance of FreeCAD. This allows to
-            # launch the app while the old one is closing. Or else, open is too
-            # fast and will "open" the already open app (which then quits).
-            if app and QtCore.QProcess.startDetached("/usr/bin/open", [app, "-n", "--args", *args]):
-                return
+            app_bundle = macos_app_bundle_dir()
+            if app_bundle:
+                # PySide2 only returns a tuple if the working directory is given
+                started, _ = QtCore.QProcess.startDetached(
+                    "/usr/bin/open", [app_bundle, "-n", "--args", *args], ""
+                )
+                if started:
+                    return
         QtCore.QProcess.startDetached(QtWidgets.QApplication.applicationFilePath(), args)
 
 
-def macos_app_bundle_dir():
-    """On macOS, return app-bundle (.app) path."""
-    par = QtCore.QDir(QtWidgets.QApplication.applicationDirPath())
-    par = QtCore.QDir(par.canonicalPath())
-    while par.cdUp():
-        inf = QtCore.QFileInfo(par.canonicalPath())
-        if inf.exists() and inf.isBundle() and par.dirName().endswith(".app"):
-            return par.canonicalPath()
-    return ""
+def macos_app_bundle_dir() -> Optional[str]:
+    """Returns the path of the macOS app bundle (.app) that contains the running executable, or
+    None if it is not in one."""
+    directory = QtCore.QDir(QtWidgets.QApplication.applicationDirPath())
+    directory = QtCore.QDir(directory.canonicalPath())
+    while directory.cdUp():
+        path = directory.canonicalPath()
+        if directory.dirName().endswith(".app") and QtCore.QFileInfo(path).isBundle():
+            return path
+    return None
 
 
 @dataclass(frozen=True)
