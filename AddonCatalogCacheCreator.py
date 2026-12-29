@@ -96,6 +96,11 @@ class GitRefType(enum.IntEnum):
     HASH = 3
 
 
+class GitTimeoutError(RuntimeError):
+    """A git operation exceeded CLONE_TIMEOUT: the repo is assumed to be too large to index, so
+    repeating the same operation is not worthwhile."""
+
+
 class CatalogFetcher:
     """Fetches the addon index from the given URL and returns an AddonCatalog object. Separated
     from the main class for easy mocking during tests. Note that every instantiation of this class
@@ -129,7 +134,8 @@ class CacheWriter:
         self._cache = {}
         self._sanitize_counter = 0
 
-        os.environ["GIT_CEILING_DIRECTORIES"] = self.cwd
+        # Clones are made in the cache directory, or in the current directory for the macros repo
+        os.environ["GIT_CEILING_DIRECTORIES"] = os.pathsep.join((os.getcwd(), self.cwd))
 
         self._directory_name_cache: Dict[str, str] = {}
         self._previously_failed_addon_ids: Set[str] = set()
@@ -225,6 +231,7 @@ class CacheWriter:
         # Addons that failed last run are retried first, so a rate-limit-induced failure doesn't
         # always strand the same addons at the tail end of a fixed processing order.
         catalog_items = list(self.catalog.get_catalog().items())
+        self._assign_directory_names(catalog_items)
         catalog_items.sort(key=lambda item: item[0] not in self._previously_failed_addon_ids)
         counter = 0
         for addon_id, catalog_entries in catalog_items:
@@ -232,6 +239,16 @@ class CacheWriter:
             counter += 1
             if counter >= MAX_COUNT:
                 break
+
+    def _assign_directory_names(
+        self, catalog_items: List[Tuple[str, List[AddonCatalog.AddonCatalogEntry]]]
+    ) -> None:
+        """Sanitized directory names depend on the order they are first requested in, so request
+        them all in catalog order: an addon must keep its directory name from one run to the next
+        no matter which addons get processed first."""
+        for addon_id, catalog_entries in catalog_items:
+            for index, catalog_entry in enumerate(catalog_entries):
+                self.get_directory_name(addon_id, index, catalog_entry)
 
     def create_local_copy_of_single_addon(
         self, addon_id: str, catalog_entries: List[AddonCatalog.AddonCatalogEntry]
@@ -295,7 +312,8 @@ class CacheWriter:
                 result = subprocess.run(  # nosec B603
                     cmd,
                     capture_output=True,
-                    text=True,
+                    encoding="utf-8",
+                    errors="backslashreplace",
                     check=True,
                     cwd=repo,
                 )
@@ -555,9 +573,15 @@ class CacheWriter:
             self.clone_errors[extract_to_dir] = f"{error_message}: {e}"
             return
 
+        try:
+            self._replace_directory(staging_dir, extract_to_dir)
+        except RuntimeError as e:
+            print(f"ERROR: {e}", flush=True)
+            self.clone_errors[extract_to_dir] = str(e)
+            return
+
         if last_update_time is not None:
             catalog_entry.last_update_time = datetime.datetime(*last_update_time).isoformat()
-        self._replace_directory(staging_dir, extract_to_dir)
 
     @staticmethod
     def _tail(text: object, limit: int = 2000) -> str:
@@ -571,9 +595,10 @@ class CacheWriter:
 
     def clone_with_retries(self, url: str, branch: str, target_dir: str) -> None:
         """Attempt a shallow 'git clone' of url/branch into target_dir, retrying up to
-        MAX_ATTEMPTS times. The clone is built beside target_dir and moves into place only once it
-        has completed, so every failed attempt leaves an existing copy of target_dir intact: when
-        the remote host is down, the cache keeps serving whatever good data it already had."""
+        MAX_ATTEMPTS times, except after a timeout, which raises GitTimeoutError. The clone is
+        built beside target_dir and moves into place only once it has completed, so every failed
+        attempt leaves an existing copy of target_dir intact: when the remote host is down, the
+        cache keeps serving whatever good data it already had."""
         staging_dir = target_dir + ".new"
         # Shallow, but do include the last commit on each branch and tag
         command = ["git", "clone", "--depth", "1", "--branch", branch, url, staging_dir]
@@ -584,17 +609,24 @@ class CacheWriter:
             print(f"Cloning {url} to {target_dir}", flush=True)
             try:
                 completed_process = subprocess.run(  # nosec B603
-                    command, timeout=CLONE_TIMEOUT, capture_output=True, text=True
+                    command,
+                    timeout=CLONE_TIMEOUT,
+                    capture_output=True,
+                    encoding="utf-8",
+                    errors="backslashreplace",
                 )
             except subprocess.TimeoutExpired as e:
-                summary = f"Clone of {url} timed out after {CLONE_TIMEOUT} seconds"
-                detail = self._tail(e.stderr)
-            else:
-                if completed_process.returncode == 0:
-                    self._replace_directory(staging_dir, target_dir)
-                    return
-                summary = f"Failed to clone {url}: git exited with {completed_process.returncode}"
-                detail = self._tail(completed_process.stderr)
+                if os.path.exists(staging_dir):
+                    utils.rmdir(staging_dir)
+                raise GitTimeoutError(
+                    f"Clone of {url} timed out after {CLONE_TIMEOUT} seconds. "
+                    f"{self._tail(e.stderr)}".strip()
+                ) from e
+            if completed_process.returncode == 0:
+                self._replace_directory(staging_dir, target_dir)
+                return
+            summary = f"Failed to clone {url}: git exited with {completed_process.returncode}"
+            detail = self._tail(completed_process.stderr)
             last_error_message = f"{summary}\n{detail}" if detail else summary
             print(f"WARNING: {last_error_message} (attempt {attempt}/{MAX_ATTEMPTS})", flush=True)
             if attempt < MAX_ATTEMPTS:
@@ -626,12 +658,12 @@ class CacheWriter:
     def clone_or_update(self, name: str, url: str, branch: str) -> None:
         """If a directory called "name" exists, and it contains a subdirectory called .git,
         then the local copy is fetched and hard reset onto the requested ref; otherwise we use
-        'git clone' to make a shallow copy of the repo. Transient failures are retried before
-        giving up. If updating an existing copy fails every attempt, that copy is re-cloned as a
-        last resort, so a clone that can no longer be updated (corrupt .git, refs that no longer
-        resolve, a repo that was re-created upstream) still gets rebuilt. The existing copy is
-        replaced only once a fresh clone has succeeded. Only if that re-clone also fails is the
-        addon reported as failed for this run."""
+        'git clone' to make a shallow copy of the repo. Failures other than timeouts are retried
+        before giving up. If an existing copy cannot be updated, it is re-cloned as a last resort,
+        so a clone that can no longer be updated (corrupt .git, refs that no longer resolve, a repo
+        that was re-created upstream) still gets rebuilt. The existing copy is replaced only once a
+        fresh clone has succeeded. Only if that re-clone also fails is the addon reported as failed
+        for this run."""
 
         if not os.path.exists(os.path.join(os.getcwd(), name, ".git")):
             try:
@@ -657,6 +689,8 @@ class CacheWriter:
                         f"WARNING: Update attempt {attempt}/{MAX_ATTEMPTS} failed for {name}: {e}",
                         flush=True,
                     )
+                    if isinstance(e, GitTimeoutError):
+                        break
                     if attempt < MAX_ATTEMPTS:
                         time.sleep(RETRY_DELAY_SECONDS)
         finally:
@@ -671,21 +705,19 @@ class CacheWriter:
     def _reclone_after_failed_update(
         self, name: str, url: str, branch: str, update_error: RuntimeError
     ) -> None:
-        """Clone name again, after every attempt to update it in place failed, replacing the
-        existing copy only if that succeeds. Raises RuntimeError (and records it for this addon)
+        """Clone name again, after updating it in place failed, replacing the existing copy only
+        if that succeeds. Raises RuntimeError (and records it for this addon)
         if the re-clone fails too; on success the stale copy is gone, replaced by a good one."""
 
         print(
-            f"WARNING: Could not update {name} after {MAX_ATTEMPTS} attempts, re-cloning it. "
-            f"Last update error: {update_error}",
+            f"WARNING: Could not update {name}, re-cloning it. Last update error: {update_error}",
             flush=True,
         )
         try:
             self.clone_with_retries(url, branch, name)
         except RuntimeError as e:
             error_message = (
-                f"Update of {name} failed after {MAX_ATTEMPTS} attempts ({update_error}), "
-                f"and re-cloning it failed too: {e}"
+                f"Update of {name} failed ({update_error}), and re-cloning it failed too: {e}"
             )
             self.clone_errors[name] = error_message
             raise RuntimeError(error_message) from e
@@ -800,7 +832,10 @@ class CacheWriter:
         matches "url", set the remote to "url"."""
 
         completed_process = subprocess.run(  # nosec B603 B607
-            ["git", "remote", "get-url", "origin"], capture_output=True, text=True
+            ["git", "remote", "get-url", "origin"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="backslashreplace",
         )
         if completed_process.returncode != 0:
             raise RuntimeError(
@@ -817,7 +852,10 @@ class CacheWriter:
         )
 
         completed_process = subprocess.run(  # nosec B603 B607
-            ["git", "remote", "set-url", "origin", url], capture_output=True, text=True
+            ["git", "remote", "set-url", "origin", url],
+            capture_output=True,
+            encoding="utf-8",
+            errors="backslashreplace",
         )
         if completed_process.returncode != 0:
             raise RuntimeError(
@@ -836,13 +874,17 @@ class CacheWriter:
 
         try:
             completed_process = subprocess.run(  # nosec B603 B607
-                ["git", "fetch", "--force"], timeout=CLONE_TIMEOUT, capture_output=True, text=True
+                ["git", "fetch", "--force"],
+                timeout=CLONE_TIMEOUT,
+                capture_output=True,
+                encoding="utf-8",
+                errors="backslashreplace",
             )
         except subprocess.TimeoutExpired as e:
-            raise RuntimeError(
+            raise GitTimeoutError(
                 f"git fetch for {name} timed out after {CLONE_TIMEOUT} seconds. "
                 f"{CacheWriter._tail(e.stderr)}".strip()
-            )
+            ) from e
         if completed_process.returncode != 0:
             raise RuntimeError(
                 f"git fetch failed for {name}. {CacheWriter._tail(completed_process.stderr)}".strip()
@@ -852,7 +894,10 @@ class CacheWriter:
         reset_target = f"origin/{branch}" if git_ref_type == GitRefType.BRANCH else branch
 
         completed_process = subprocess.run(  # nosec B603 B607
-            ["git", "reset", "--hard", reset_target, "--quiet"], capture_output=True, text=True
+            ["git", "reset", "--hard", reset_target, "--quiet"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="backslashreplace",
         )
         if completed_process.returncode != 0:
             raise RuntimeError(
@@ -861,7 +906,10 @@ class CacheWriter:
             )
 
         completed_process = subprocess.run(  # nosec B603 B607
-            ["git", "clean", "-x", "-f", "-d", "--quiet"], capture_output=True, text=True
+            ["git", "clean", "-x", "-f", "-d", "--quiet"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="backslashreplace",
         )
         if completed_process.returncode != 0:
             raise RuntimeError(
@@ -878,7 +926,9 @@ class CacheWriter:
             return GitRefType.BRANCH
         command = ["git", "show-ref", "--tags"]
         completed_process = subprocess.run(command, capture_output=True)  # nosec B603
-        completed_process_output = completed_process.stdout.decode("utf-8")
+        completed_process_output = completed_process.stdout.decode(
+            "utf-8", errors="backslashreplace"
+        )
         if branch in completed_process_output:
             return GitRefType.TAG
         command = ["git", "rev-parse", branch]

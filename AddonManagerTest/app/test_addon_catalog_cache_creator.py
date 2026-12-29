@@ -481,6 +481,43 @@ class TestCacheWriter(TestCase):
         self.assertIsNotNone(entry.last_update_time)
         self.assertEqual({}, writer.clone_errors)
 
+    @patch("AddonCatalogCacheCreator.CacheWriter._replace_directory")
+    @patch("AddonCatalogCacheCreator.requests.get")
+    def test_zip_swap_failure_is_recorded_for_that_addon_only(self, mock_get, mock_replace):
+        """A directory that cannot be replaced is an error for one addon, not for the whole run."""
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as zf:
+            zf.writestr("package.xml", "<package/>")
+        mock_get.return_value = MagicMock(status_code=200, content=buffer.getvalue())
+        mock_replace.side_effect = RuntimeError("directory is locked")
+        entry = AddonCatalog.AddonCatalogEntry({"zip_url": "https://some.url/addon.zip"})
+        writer = accc.CacheWriter()
+
+        writer.create_local_copy_of_single_addon_with_zip("TestMod", 0, entry)
+
+        dirname = writer.get_directory_name("TestMod", 0, entry)
+        self.assertEqual({dirname: "directory is locked"}, writer.clone_errors)
+
+    @patch("AddonCatalogCacheCreator.CacheWriter.create_local_copy_of_single_addon")
+    def test_directory_names_do_not_depend_on_previous_failures(self, mock_create_single_addon):
+        """Processing a failed addon first must not rename the directories of other addons."""
+        entries = {
+            "TestMod1": [AddonCatalog.AddonCatalogEntry({"git_ref": "version<1"})],
+            "TestMod2": [AddonCatalog.AddonCatalogEntry({"git_ref": "main"})],
+        }
+        names = []
+        for previously_failed in (set(), {"TestMod2"}):
+            writer = accc.CacheWriter()
+            writer.catalog = MagicMock()
+            writer.catalog.get_catalog.return_value = entries
+            writer._previously_failed_addon_ids = previously_failed
+            mock_create_single_addon.side_effect = lambda addon_id, addon_entries: (
+                writer.get_directory_name(addon_id, 0, addon_entries[0])
+            )
+            writer.create_local_copy_of_addons()
+            names.append(writer.get_directory_name("TestMod1", 0, entries["TestMod1"][0]))
+        self.assertEqual(names[0], names[1])
+
 
 class TestCacheWriterGitUpdate(TestCase):
     """Tests of the git commands used to bring an existing local clone up to date."""
@@ -588,6 +625,25 @@ class TestCacheWriterGitUpdate(TestCase):
         mock_ref_type.return_value = accc.GitRefType.BRANCH
         mock_run.side_effect = [MagicMock(returncode=0), MagicMock(returncode=1)]
         with self.assertRaises(RuntimeError):
+            accc.CacheWriter.fetch_and_reset("TestMod", "https://some.url", "main")
+
+    def test_git_does_not_search_above_the_directories_clones_are_made_in(self):
+        """A damaged clone must never lead git to a repository that encloses it: addons are cloned
+        into the cache directory, and the macros repository into the current directory."""
+        writer = accc.CacheWriter()
+        ceilings = os.environ["GIT_CEILING_DIRECTORIES"].split(os.pathsep)
+        self.assertEqual([os.getcwd(), writer.cwd], ceilings)
+
+    @patch("AddonCatalogCacheCreator.CacheWriter.determine_git_ref_type")
+    def test_fetch_and_reset_tolerates_undecodable_git_output(self, mock_ref_type):
+        """Tag names and server messages are not necessarily valid UTF-8."""
+        mock_ref_type.return_value = accc.GitRefType.BRANCH
+
+        def fake_run(_, encoding=None, errors="strict", **__):
+            output = b"v\xe9".decode(encoding or "utf-8", errors)
+            return MagicMock(returncode=0, stdout=output, stderr=output)
+
+        with patch("AddonCatalogCacheCreator.subprocess.run", side_effect=fake_run):
             accc.CacheWriter.fetch_and_reset("TestMod", "https://some.url", "main")
 
     @patch("AddonCatalogCacheCreator.subprocess.run")
@@ -754,6 +810,19 @@ class TestCacheWriterGitUpdate(TestCase):
         self.assertEqual(accc.MAX_ATTEMPTS, mock_run.call_count)
         self.assertIn("TestMod", writer.clone_errors)
         self.assertIn("re-cloning it failed too", writer.clone_errors["TestMod"])
+
+    @patch("AddonCatalogCacheCreator.time.sleep")
+    @patch("AddonCatalogCacheCreator.CacheWriter.sync_remote_url")
+    @patch("AddonCatalogCacheCreator.subprocess.run")
+    def test_clone_or_update_does_not_retry_timeouts(self, mock_run, _, mock_sleep):
+        """A repo that is too large to index costs one fetch and one clone, not three of each."""
+        mock_run.side_effect = accc.subprocess.TimeoutExpired("git", 1)
+        self.fake_fs().create_dir(os.path.join(os.getcwd(), "TestMod", ".git"))
+        writer = accc.CacheWriter()
+        with self.assertRaises(RuntimeError):
+            writer.clone_or_update("TestMod", "https://some.url", "main")
+        self.assertEqual(2, mock_run.call_count)
+        mock_sleep.assert_not_called()
 
     @patch("AddonCatalogCacheCreator.subprocess.run")
     def test_sparse_clone_update_uses_fetch_and_reset(self, mock_run):
