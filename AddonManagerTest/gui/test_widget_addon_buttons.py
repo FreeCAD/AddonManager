@@ -20,8 +20,9 @@
 ################################################################################
 
 import unittest
+from unittest.mock import MagicMock
 
-from PySideWrapper import QtWidgets
+from PySideWrapper import QtCore, QtGui, QtWidgets
 from Widgets.addonmanager_widget_addon_buttons import WidgetAddonButtons
 
 
@@ -31,3 +32,22 @@ class TestWidgetAddonButtons(unittest.TestCase):
         window = QtWidgets.QDialog()
         window.setObjectName("Test Widget Addon Buttons")
         _ = WidgetAddonButtons(window)
+
+    def test_enter_on_back_button_does_not_install(self):
+        window = QtWidgets.QDialog()
+        window.setObjectName("Test Widget Addon Buttons")
+        buttons = WidgetAddonButtons(window)
+        back_clicked = MagicMock()
+        install_clicked = MagicMock()
+        buttons.back.clicked.connect(back_clicked)
+        buttons.install.clicked.connect(install_clicked)
+        window.show()
+        self.addCleanup(window.close)
+        buttons.back.setFocus()
+
+        for event_type in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+            event = QtGui.QKeyEvent(event_type, QtCore.Qt.Key_Return, QtCore.Qt.NoModifier)
+            QtWidgets.QApplication.sendEvent(buttons.back, event)
+
+        install_clicked.assert_not_called()
+        back_clicked.assert_called_once()
