@@ -129,7 +129,7 @@ class WidgetAddonButtons(QtWidgets.QWidget):
             self.setLayout(None)  # TODO: Check this
         self.horizontal_layout = QtWidgets.QHBoxLayout()
         self.horizontal_layout.setContentsMargins(0, 0, 0, 0)
-        self.back = QtWidgets.QToolButton(self)
+        self.back = QtWidgets.QPushButton(self)
         self.install = QtWidgets.QPushButton(self)
         self.uninstall = QtWidgets.QPushButton(self)
         self.enable = QtWidgets.QPushButton(self)
@@ -169,6 +169,7 @@ class WidgetAddonButtons(QtWidgets.QWidget):
         self.update.setText(translate("AddonsInstaller", "Update"))
         self.run_macro.setText(translate("AddonsInstaller", "Run"))
         self.back.setToolTip(translate("AddonsInstaller", "Returns to the package list"))
+        self.back.setAccessibleName(translate("AddonsInstaller", "Back to the package list"))
         self.spinner.setToolTip(translate("AddonsInstaller", "Checking for updates…"))
         if self.is_addon_manager:
             self.uninstall.setText(translate("AddonsInstaller", "Revert to Built-In"))
