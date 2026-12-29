@@ -56,6 +56,7 @@ from addonmanager_utilities import (
     reload_git_hosts,
     remember_git_host,
     resolve_constraints_location,
+    restart_freecad,
     run_interruptable_subprocess,
     run_monitored_subprocess,
     should_use_git,
@@ -740,6 +741,37 @@ class TestGitHostPersistence(unittest.TestCase):
         self._restart()
 
         self.assertEqual(GITHUB, git_host_of(self._repo("https://github.com/FreeCAD/FreeCAD")))
+
+
+@patch("addonmanager_utilities.sys.platform", "darwin")
+@patch("addonmanager_utilities.macos_app_bundle_dir", return_value="/Applications/FreeCAD.app")
+@patch("addonmanager_utilities.fci.FreeCADGui", new_callable=MagicMock)
+@patch("addonmanager_utilities.QtWidgets")
+@patch("addonmanager_utilities.QtCore")
+class TestRestartFreeCADOnMacOS(unittest.TestCase):
+
+    def test_app_bundle_is_opened(self, qt_core, qt_widgets, *_):
+        qt_widgets.QApplication.arguments.return_value = ["freecad", "file.FCStd"]
+        start_detached = qt_core.QProcess.startDetached
+        start_detached.return_value = (True, 1234)
+
+        restart_freecad()
+
+        start_detached.assert_called_once_with(
+            "/usr/bin/open", ["/Applications/FreeCAD.app", "-n", "--args", "file.FCStd"], ""
+        )
+
+    def test_executable_is_started_if_opening_the_app_bundle_fails(self, qt_core, qt_widgets, *_):
+        qt_widgets.QApplication.arguments.return_value = ["freecad", "file.FCStd"]
+        start_detached = qt_core.QProcess.startDetached
+        start_detached.return_value = (False, -1)
+
+        restart_freecad()
+
+        self.assertEqual(2, start_detached.call_count)
+        start_detached.assert_called_with(
+            qt_widgets.QApplication.applicationFilePath.return_value, ["file.FCStd"]
+        )
 
 
 if __name__ == "__main__":
