@@ -201,7 +201,11 @@ def remove_directory_if_empty(dir_to_remove):
     """Remove the directory if it is empty, with one exception: the directory returned by
     FreeCAD.getUserMacroDir(True) will not be removed even if it is empty."""
 
-    if dir_to_remove == fci.DataPaths().macro_dir:
+    def normalized(path):
+        return os.path.normcase(os.path.normpath(path))
+
+    macro_dir = fci.DataPaths().macro_dir
+    if macro_dir and normalized(dir_to_remove) == normalized(macro_dir):
         return
     if not os.listdir(dir_to_remove):
         os.rmdir(dir_to_remove)
