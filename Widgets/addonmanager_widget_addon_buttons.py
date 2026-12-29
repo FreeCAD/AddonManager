@@ -129,7 +129,7 @@ class WidgetAddonButtons(QtWidgets.QWidget):
             self.setLayout(None)  # TODO: Check this
         self.horizontal_layout = QtWidgets.QHBoxLayout()
         self.horizontal_layout.setContentsMargins(0, 0, 0, 0)
-        self.back = QtWidgets.QToolButton(self)
+        self.back = QtWidgets.QPushButton(self)
         self.install = QtWidgets.QPushButton(self)
         self.uninstall = QtWidgets.QPushButton(self)
         self.enable = QtWidgets.QPushButton(self)
