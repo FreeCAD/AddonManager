@@ -17,7 +17,7 @@ repos:
     -   id: check-added-large-files
     -   id: mixed-line-ending
 -   repo: https://github.com/PyCQA/isort
-    rev: 9f905615631c545f5aea2516508109350d1d2f7d  # frozen: 9.0.2
+    rev: 322d268172060c5b55918ab64638a7a4e33914e4  # frozen: 10.0.0b4
     hooks:
         -   id: isort
 -   repo: https://github.com/psf/black-pre-commit-mirror
